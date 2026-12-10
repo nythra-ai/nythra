@@ -3,6 +3,7 @@ import { getSignedCookie } from "hono/cookie";
 import type { BudgetMode, ModelRole, QuotaKind } from "@nythra/shared";
 import { MODELS } from "@nythra/shared";
 import type { AppEnv } from "./app-env";
+import type { Config } from "./config";
 import { budgetMode, estimateCostUsd, estimateTokens, modelLadder, readBudget, reserveBudget, settleBudget } from "./budget";
 import { hmacHex } from "./crypto";
 import { ledgerStatement } from "./ledger";
@@ -24,6 +25,27 @@ export class GateError extends Error {
   ) {
     super(message);
   }
+}
+
+/**
+ * What a paid call needs to know, inside a request or in a background task:
+ * the database, the configuration, who it is for, and how to finish work after a response.
+ */
+export type Gate = {
+  db: D1Database;
+  config: Config;
+  requester: Requester;
+  waitUntil: (promise: Promise<unknown>) => void;
+};
+
+/** The gate for an HTTP request. */
+export async function gateOf(c: Context<AppEnv>): Promise<Gate> {
+  return {
+    db: c.env.DB,
+    config: c.var.config,
+    requester: await requesterOf(c),
+    waitUntil: (promise) => c.executionCtx.waitUntil(promise),
+  };
 }
 
 /** Who is asking: the signed-in user, or a guest (by hashed guest cookie) — always with the network. */
@@ -53,14 +75,15 @@ function quotaMessage(kind: QuotaKind, limit: number, signedIn: boolean, isNetwo
 }
 
 /** Refuses when paused, then takes one unit of quota. Returns the checks (to refund on failure). */
-export async function admit(c: Context<AppEnv>, requester: Requester, kind: QuotaKind | null): Promise<QuotaCheck[]> {
-  if ((await isPaused(c.env.DB)).paused) {
+export async function admit(gate: Omit<Gate, "waitUntil">, kind: QuotaKind | null): Promise<QuotaCheck[]> {
+  const { db, requester } = gate;
+  if ((await isPaused(db)).paused) {
     throw new GateError(503, "paused", "Nythra is paused by its operator, so paid work is stopped for now. Please try again later.");
   }
   if (!kind) return [];
-  const checks = quotaChecks(requester, kind, c.var.config.limits);
+  const checks = quotaChecks(requester, kind, gate.config.limits);
   const day = utcDay();
-  const result = await consumeQuota(c.env.DB, kind, checks, day);
+  const result = await consumeQuota(db, kind, checks, day);
   if (!result.ok) {
     const resetsAt = nextUtcMidnight();
     const signedIn = requester.kind === "user";
@@ -109,17 +132,17 @@ export type AiCall = {
  * The only way to call a model. Order: paused? → quota → budget picks the model → call →
  * real cost into ledger and budget. A failure before the answer starts gives the quota back.
  */
-export async function startAi(c: Context<AppEnv>, request: AiRequest): Promise<AiCall> {
-  const { config } = c.var;
+export async function startAi(gate: Gate, request: AiRequest): Promise<AiCall> {
+  const { config, requester } = gate;
+  const db = gate.db;
   if (!config.openRouterKey) throw new GateError(503, "unavailable", "AI is not available right now.");
 
-  const requester = await requesterOf(c);
-  const checks = await admit(c, requester, request.quota);
+  const checks = await admit(gate, request.quota);
   const day = utcDay();
   const budget = config.limits.aiBudgetUsdPerDay;
 
   try {
-    const row = await readBudget(c.env.DB, day);
+    const row = await readBudget(db, day);
     const mode = budgetMode(row.spent_usd, row.reserved_usd, budget, config.limits.aiCheaperModelAt);
     const build = typeof request.messages === "function" ? request.messages : () => request.messages as ChatMessage[];
     const inputTokens = build("normal").reduce((sum, message) => sum + estimateTokens(message.content), 0);
@@ -129,7 +152,7 @@ export async function startAi(c: Context<AppEnv>, request: AiRequest): Promise<A
     let estimateUsd = 0;
     for (const candidate of modelLadder(request.role, mode)) {
       const estimate = estimateCostUsd(candidate, inputTokens, request.maxTokens);
-      if (await reserveBudget(c.env.DB, day, estimate, budget)) {
+      if (await reserveBudget(db, day, estimate, budget)) {
         model = candidate;
         estimateUsd = estimate;
         break;
@@ -149,7 +172,7 @@ export async function startAi(c: Context<AppEnv>, request: AiRequest): Promise<A
         referer: config.primaryOrigin,
       });
     } catch (error) {
-      await settleBudget(c.env.DB, day, estimateUsd, 0);
+      await settleBudget(db, day, estimateUsd, 0);
       throw error;
     }
 
@@ -181,7 +204,7 @@ export async function startAi(c: Context<AppEnv>, request: AiRequest): Promise<A
         const settle = async (): Promise<AiResult> => {
           // Failed before any answer: the person gets their quota back.
           if (status === "error" && collected === "" && request.quota) {
-            await refundQuota(c.env.DB, request.quota, checks, day);
+            await refundQuota(db, request.quota, checks, day);
           }
           let final = usage;
           if ((!final || final.costUsd === null) && started.generationId) {
@@ -196,7 +219,7 @@ export async function startAi(c: Context<AppEnv>, request: AiRequest): Promise<A
           }
           const tokensIn = final?.tokensIn ?? inputTokens;
           const tokensOut = final?.tokensOut ?? estimateTokens(collected);
-          await c.env.DB.batch([ledgerStatement(c.env.DB, {
+          await db.batch([ledgerStatement(db, {
             ...who,
             feature: request.feature,
             provider: "openrouter",
@@ -208,7 +231,7 @@ export async function startAi(c: Context<AppEnv>, request: AiRequest): Promise<A
             status: recorded,
             generationId: started.generationId,
           })]);
-          await settleBudget(c.env.DB, day, estimateUsd, costUsd);
+          await settleBudget(db, day, estimateUsd, costUsd);
           return { text: collected, model: answeredBy ?? model.id, mode: effectiveMode, tokensIn, tokensOut, costUsd, status: recorded };
         };
         const done = settle().then(
@@ -223,13 +246,13 @@ export async function startAi(c: Context<AppEnv>, request: AiRequest): Promise<A
             return result;
           },
         );
-        c.executionCtx.waitUntil(done);
+        gate.waitUntil(done);
       }
     })();
 
     return { model: model.id, mode: effectiveMode, text, settled };
   } catch (error) {
-    await refundQuota(c.env.DB, request.quota ?? "", request.quota ? checks : [], day);
+    await refundQuota(db, request.quota ?? "", request.quota ? checks : [], day);
     if (error instanceof GateError) throw error;
     if (error instanceof OpenRouterError) {
       throw new GateError(502, "provider", "The AI provider did not answer. Nothing was charged to your quota; please try again.");

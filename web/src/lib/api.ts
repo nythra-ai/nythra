@@ -31,7 +31,7 @@ export function apiPost<T>(path: string, body: unknown = {}): Promise<ApiResult<
 }
 
 /** Any change (POST, PATCH, DELETE), always as JSON. */
-export async function apiSend<T>(method: "POST" | "PATCH" | "DELETE", path: string, body: unknown = {}): Promise<ApiResult<T>> {
+export async function apiSend<T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body: unknown = {}): Promise<ApiResult<T>> {
   try {
     return await parse<T>(
       await fetch(`/api${path}`, {

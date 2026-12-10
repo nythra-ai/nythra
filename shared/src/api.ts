@@ -59,7 +59,7 @@ export const DELETE_CONFIRMATION = "DELETE";
 
 export type DeleteAccountRequest = { confirm: string };
 
-export type QuotaKind = "messages" | "research" | "uploads" | "shieldChecks" | "designReviews";
+export type QuotaKind = "messages" | "research" | "uploads" | "shieldChecks" | "designReviews" | "tasks";
 
 export type QuotaMeter = {
   kind: QuotaKind;

@@ -439,3 +439,29 @@
     display: none;
   }
 }
+
+/* Phase 05: turn the conversation into a background task. */
+.taskButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(185, 166, 240, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.taskButton:hover:not(:disabled),
+.taskButton:focus-visible {
+  border-color: #b9a6f0;
+  outline: none;
+}
+
+.taskButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

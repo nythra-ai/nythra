@@ -1,0 +1,198 @@
+/**
+ * Background tasks (phase 05): a plan the person approves, steps that run one by one in a
+ * Cloudflare Workflow, checkpoints, a work trail and permissions. Shared by the API and the web app.
+ */
+
+export type TaskStatus = "proposed" | "waiting" | "running" | "done" | "failed" | "cancelled";
+export type TaskStepStatus = "pending" | "running" | "done" | "failed" | "blocked" | "cancelled";
+export type TaskKind = "summarize-conversation";
+
+/** What a step reads. Permissions are checked against these before the step runs. */
+export type TaskResource =
+  | { kind: "conversation"; title: string }
+  | { kind: "site"; url: string; host: string };
+
+export type TaskPermissions = {
+  /** Only these sites may be read (empty: any site that is not blocked). Host names, subdomains included. */
+  allowedSites: string[];
+  /** These sites are never read. */
+  blockedSites: string[];
+  /** Use only the person's own material (their files and conversations), never the web. */
+  onlyMyFiles: boolean;
+};
+
+export const DEFAULT_TASK_PERMISSIONS: TaskPermissions = { allowedSites: [], blockedSites: [], onlyMyFiles: false };
+
+export type TaskStepAction = "summarize-part" | "check-link" | "final-summary";
+
+export type PlanStep = {
+  title: string;
+  detail: string;
+  action: TaskStepAction;
+  resources: TaskResource[];
+  /** Uses a model (and so costs money). */
+  usesAi: boolean;
+  /** Can be removed in Edit. */
+  optional: boolean;
+  /** AI steps: what the model is asked to do; editable before approval. */
+  instruction: string | null;
+};
+
+export type TaskEstimate = {
+  aiCalls: number;
+  /** Likely cost in US dollars, and the most it can cost (every answer at full length). */
+  costUsd: number;
+  maxCostUsd: number;
+  /** Units of the person's daily task quota used by approving. */
+  quota: number;
+};
+
+export type TaskStep = PlanStep & {
+  index: number;
+  status: TaskStepStatus;
+  /** Short result, shown in the trail (the full output stays on the server). */
+  summary: string | null;
+  error: string | null;
+  model: string | null;
+  modelLabel: string | null;
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number;
+  attempts: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type TaskSummary = {
+  id: string;
+  title: string;
+  kind: TaskKind;
+  status: TaskStatus;
+  stepsDone: number;
+  stepsTotal: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TaskDetail = TaskSummary & {
+  steps: TaskStep[];
+  estimate: TaskEstimate;
+  permissions: TaskPermissions;
+  /** Material the task uses, for the plan card. */
+  sources: TaskResource[];
+  result: string | null;
+  error: string | null;
+  costUsd: number;
+  run: number;
+  approvedAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** Email when it finishes (signed-in people with email updates on). */
+  emailsUpdates: boolean;
+};
+
+export type TasksResponse = { tasks: TaskSummary[] };
+export type TaskResponse = { task: TaskDetail };
+
+export type CreateTaskRequest = {
+  kind: TaskKind;
+  /** Signed in: a stored conversation. */
+  conversationId?: string;
+  /** Guests: the conversation from their tab. */
+  history?: { role: "user" | "assistant"; content: string }[];
+  /** Start at once without showing the plan: only for small tasks, and only if the person's settings allow it. */
+  start?: boolean;
+};
+
+export type EditTaskRequest = {
+  /** Indexes of the plan's steps to keep, in order (only optional steps can be left out). */
+  keep?: number[];
+  /** New instructions for AI steps, by index. */
+  instructions?: Record<string, string>;
+  permissions?: TaskPermissions;
+};
+
+export type TaskPrefs = {
+  permissions: TaskPermissions;
+  /** Small tasks also wait for a plan approval. Big tasks always do. */
+  planSmallTasks: boolean;
+  emailTaskUpdates: boolean;
+};
+
+export const TASK_TEXT_LIMITS = {
+  instructionChars: 600,
+  sitesPerList: 30,
+  siteChars: 253,
+  /** Characters of conversation in one summarized part. */
+  partChars: 6000,
+  /** Characters of conversation a task reads at most (the most recent ones). */
+  conversationChars: 60000,
+  /** Links checked at most per task. */
+  links: 5,
+} as const;
+
+/** "Example.com", "https://www.example.com/x" → "www.example.com"; null if it is not a host name. */
+export function normalizeHost(value: string): string | null {
+  let text = value.trim().toLowerCase();
+  if (!text) return null;
+  text = text.replace(/^[a-z][a-z0-9+.-]*:\/\//, "").replace(/[/?#].*$/, "").replace(/:\d+$/, "").replace(/\.$/, "");
+  if (text.length > TASK_TEXT_LIMITS.siteChars) return null;
+  if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(text)) return null;
+  return text;
+}
+
+/** True if `host` is `site` or one of its subdomains. */
+export function hostMatches(host: string, site: string): boolean {
+  return host === site || host.endsWith(`.${site}`);
+}
+
+export type PermissionVerdict = { ok: true } | { ok: false; reason: string };
+
+/** Whether a step may read its resources. Anything unclear is a no (fail closed). */
+export function checkResources(resources: TaskResource[], permissions: TaskPermissions): PermissionVerdict {
+  for (const resource of resources) {
+    if (resource.kind === "conversation") continue;
+    if (resource.kind !== "site") return { ok: false, reason: "This step reads something Nythra cannot check." };
+    const host = normalizeHost(resource.host);
+    if (!host) return { ok: false, reason: "This step reads an address that is not a valid site." };
+    if (permissions.onlyMyFiles) {
+      return { ok: false, reason: `Blocked by your permissions: "Only my files" is on, so ${host} is not read.` };
+    }
+    const blocked = permissions.blockedSites.find((site) => hostMatches(host, site));
+    if (blocked) return { ok: false, reason: `Blocked by your permissions: ${blocked} is on your blocked list.` };
+    if (permissions.allowedSites.length > 0 && !permissions.allowedSites.some((site) => hostMatches(host, site))) {
+      return { ok: false, reason: `Blocked by your permissions: ${host} is not on your allowed list.` };
+    }
+  }
+  return { ok: true };
+}
+
+/** Cleans a permissions object from a request; null if it is not valid. */
+export function parsePermissions(value: unknown): TaskPermissions | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as { allowedSites?: unknown; blockedSites?: unknown; onlyMyFiles?: unknown };
+  const list = (input: unknown): string[] | null => {
+    if (!Array.isArray(input) || input.length > TASK_TEXT_LIMITS.sitesPerList) return null;
+    const hosts: string[] = [];
+    for (const item of input) {
+      if (typeof item !== "string") return null;
+      const host = normalizeHost(item);
+      if (!host) return null;
+      if (!hosts.includes(host)) hosts.push(host);
+    }
+    return hosts;
+  };
+  const allowedSites = list(raw.allowedSites);
+  const blockedSites = list(raw.blockedSites);
+  if (!allowedSites || !blockedSites || typeof raw.onlyMyFiles !== "boolean") return null;
+  return { allowedSites, blockedSites, onlyMyFiles: raw.onlyMyFiles };
+}
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  proposed: "Needs approval",
+  waiting: "Waiting",
+  running: "Running",
+  done: "Done",
+  failed: "Failed",
+  cancelled: "Cancelled",
+};

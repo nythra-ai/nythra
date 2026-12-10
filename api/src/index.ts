@@ -13,6 +13,10 @@ import { auth } from "./routes/auth";
 import { chat } from "./routes/chat";
 import { dev } from "./routes/dev";
 import { status } from "./routes/status";
+import { tasks } from "./routes/tasks";
+import { cleanUp } from "./tasks/cleanup";
+
+export { TaskWorkflow } from "./tasks/workflow";
 
 const api = new Hono<AppEnv>().basePath("/api");
 
@@ -34,10 +38,16 @@ api.use("*", async (c, next) => {
 });
 
 api.use("*", csrfGuard);
-api.use(
-  "*",
-  bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json<ApiError>({ error: "Request is too large." }, 413) }),
-);
+// Small bodies everywhere, except where a guest sends their conversation from the tab (up to 60,000 characters).
+const tooLarge = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json<ApiError>({ error: "Request is too large." }, 413) });
+const conversationSized = bodyLimit({
+  maxSize: 256 * 1024,
+  onError: (c) => c.json<ApiError>({ error: "Request is too large." }, 413),
+});
+api.use("*", async (c, next) => {
+  const path = c.req.path;
+  return path === "/api/chat" || path === "/api/tasks" ? conversationSized(c, next) : tooLarge(c, next);
+});
 
 api.use("*", async (c, next) => {
   c.set("session", await loadSession(c));
@@ -73,6 +83,7 @@ api.route("/auth", auth);
 api.route("/", account);
 api.route("/", status);
 api.route("/", chat);
+api.route("/", tasks);
 api.route("/admin", admin);
 api.route("/dev", dev);
 
@@ -87,5 +98,9 @@ export default {
   fetch(request, env, ctx) {
     // Only /api/* reaches the Worker (run_worker_first); everything else is a static file.
     return api.fetch(request, env, ctx);
+  },
+  /** Daily housekeeping (cron in wrangler.jsonc). */
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(cleanUp(env));
   },
 } satisfies ExportedHandler<Bindings>;

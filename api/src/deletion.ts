@@ -16,6 +16,14 @@ type Step = { table: string; statement: (db: D1Database, who: DeletionSubject) =
 
 /** Tables with rows that belong to a person, deleted in this order (users last). */
 export const USER_DATA_STEPS: Step[] = [
+  // Running tasks see their rows gone at the next step (or within seconds, mid AI call) and stop.
+  {
+    table: "task_steps",
+    statement: (db, who) =>
+      db.prepare("DELETE FROM task_steps WHERE task_id IN (SELECT id FROM tasks WHERE user_id = ?1)").bind(who.userId),
+  },
+  { table: "tasks", statement: (db, who) => db.prepare("DELETE FROM tasks WHERE user_id = ?1").bind(who.userId) },
+  { table: "user_prefs", statement: (db, who) => db.prepare("DELETE FROM user_prefs WHERE user_id = ?1").bind(who.userId) },
   { table: "messages", statement: (db, who) => db.prepare("DELETE FROM messages WHERE user_id = ?1").bind(who.userId) },
   {
     table: "conversations",
@@ -38,7 +46,9 @@ export const USER_DATA_STEPS: Step[] = [
     table: "rate_limits",
     statement: (db, who) =>
       // instr, not LIKE: D1 rejects LIKE patterns this long ("pattern too complex").
-      db.prepare("DELETE FROM rate_limits WHERE instr(key, ?1) > 0").bind(`:${who.emailKey}:`),
+      db
+        .prepare("DELETE FROM rate_limits WHERE instr(key, ?1) > 0 OR instr(key, ?2) > 0")
+        .bind(`:${who.emailKey}:`, `:user:${who.userId}:`),
   },
   {
     table: "quota_usage",

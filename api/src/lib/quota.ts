@@ -14,6 +14,7 @@ export const QUOTA_LABELS: Record<QuotaKind, string> = {
   uploads: "File uploads",
   shieldChecks: "Shield checks",
   designReviews: "Design reviews",
+  tasks: "Tasks",
 };
 
 const USER_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
@@ -22,6 +23,7 @@ const USER_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
   uploads: (l) => l.user.uploadsPerDay,
   shieldChecks: (l) => l.user.shieldChecksPerDay,
   designReviews: (l) => l.user.designReviewsPerDay,
+  tasks: (l) => l.user.tasksPerDay,
 };
 
 /** Guests may only send messages; everything else needs an account. */
@@ -31,6 +33,13 @@ const GUEST_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
   uploads: () => 0,
   shieldChecks: () => 0,
   designReviews: () => 0,
+  tasks: (l) => l.guest.tasksPerDay,
+};
+
+/** Per network, for guests: only messages and tasks are open to them. */
+const GUEST_IP_LIMIT: Partial<Record<QuotaKind, (limits: Limits) => number>> = {
+  messages: (l) => l.ip.guestMessagesPerDay,
+  tasks: (l) => l.ip.guestTasksPerDay,
 };
 
 /**
@@ -46,7 +55,7 @@ export function quotaChecks(requester: Requester, kind: QuotaKind, limits: Limit
   const limit = GUEST_LIMIT[kind](limits);
   const checks: QuotaCheck[] = [];
   if (requester.guestKey) checks.push({ subject: `guest:${requester.guestKey}`, limit });
-  checks.push({ subject: `ip-guest:${requester.ipKey}`, limit: kind === "messages" ? limits.ip.guestMessagesPerDay : 0 });
+  checks.push({ subject: `ip-guest:${requester.ipKey}`, limit: GUEST_IP_LIMIT[kind]?.(limits) ?? 0 });
   return checks;
 }
 

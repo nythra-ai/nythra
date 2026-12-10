@@ -33,5 +33,9 @@
     "GOOGLE_CLIENT_ID": "",
     "EMAIL_SEND_IN_DEV": "0"
   },
+  // Background tasks (phase 05): one Workflow instance per task run.
+  "workflows": [{ "name": "nythra-tasks", "binding": "TASKS", "class_name": "TaskWorkflow" }],
+  // Daily housekeeping: old guest tasks, expired rate-limit counters.
+  "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }
 }

@@ -8,6 +8,7 @@ import type { Me, MeResponse, SessionInfo, SessionsResponse } from "@nythra/shar
 import { apiGet, apiPost } from "@/lib/api";
 import { notifyAuthChanged } from "@/lib/auth-events";
 import styles from "../app.module.css";
+import { TaskSettings } from "./TaskSettings";
 
 type State =
   | { kind: "loading" }
@@ -201,6 +202,8 @@ export function AccountPanel() {
           </button>
         </div>
       </section>
+
+      <TaskSettings />
 
       <section className={`${styles.card} ${styles.dangerCard}`} aria-labelledby="delete-title">
         <div className={styles.cardHead}>

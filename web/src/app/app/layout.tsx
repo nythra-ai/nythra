@@ -3,6 +3,7 @@ import Link from "next/link";
 import { NythraMark } from "@/components/NythraMark";
 import { AccountNav } from "./AccountNav";
 import { QuotaMeter, ServiceBanner } from "./StatusParts";
+import { TaskNotifier } from "./TaskNotifier";
 import styles from "./app.module.css";
 
 export const metadata: Metadata = {
@@ -24,10 +25,14 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Link href="/app/chat" className={styles.navLink} data-testid="nav-chat">
             Chat
           </Link>
+          <Link href="/app/tasks" className={styles.navLink} data-testid="nav-tasks">
+            Tasks
+          </Link>
         </nav>
         {/* Workspaces are listed here once each one works end to end. */}
         <QuotaMeter />
         <AccountNav />
+        <TaskNotifier />
       </aside>
       <main className={styles.main}>
         <ServiceBanner />

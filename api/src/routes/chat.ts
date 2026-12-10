@@ -13,7 +13,7 @@ import type {
 } from "@nythra/shared";
 import type { AppEnv } from "../lib/app-env";
 import { randomToken } from "../lib/crypto";
-import { GateError, startAi } from "../lib/gateway";
+import { GateError, gateOf, startAi } from "../lib/gateway";
 import { fail, readJson } from "../lib/http";
 import type { ChatMessage } from "../lib/openrouter";
 import { utcDay } from "../lib/time";
@@ -126,7 +126,7 @@ function toApiMessage(row: MessageRow): ApiChatMessage {
   };
 }
 
-async function ownConversation(db: D1Database, userId: string, id: unknown) {
+export async function ownConversation(db: D1Database, userId: string, id: unknown) {
   if (typeof id !== "string" || id.length > 64) return null;
   return db
     .prepare("SELECT id, title, workspace, updated_at FROM conversations WHERE id = ?1 AND user_id = ?2")
@@ -134,7 +134,7 @@ async function ownConversation(db: D1Database, userId: string, id: unknown) {
     .first<ConversationRow>();
 }
 
-async function messagesOf(db: D1Database, conversationId: string) {
+export async function messagesOf(db: D1Database, conversationId: string) {
   const { results } = await db
     .prepare(
       `SELECT id, role, content, reply_to, model, mode, status, workspace, context, created_at
@@ -189,7 +189,7 @@ async function streamAnswer(
 ) {
   const abort = new AbortController();
   const signedIn = Boolean(c.var.session);
-  const call = await startAi(c, {
+  const call = await startAi(await gateOf(c), {
     feature: "chat",
     role: "default",
     maxTokens: CHAT_LIMITS.answerTokens,

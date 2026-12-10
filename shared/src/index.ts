@@ -4,6 +4,34 @@ export type { BudgetMode, ModelInfo, ModelRole } from "./models";
 export { CHAT_LIMITS, DELETE_CONFIRMATION } from "./api";
 export { WORKSPACE_IDS, WORKSPACE_INFO, isWorkspaceId } from "./workspaces";
 export type { WorkspaceId } from "./workspaces";
+export {
+  DEFAULT_TASK_PERMISSIONS,
+  TASK_STATUS_LABELS,
+  TASK_TEXT_LIMITS,
+  checkResources,
+  hostMatches,
+  normalizeHost,
+  parsePermissions,
+} from "./tasks";
+export type {
+  CreateTaskRequest,
+  EditTaskRequest,
+  PermissionVerdict,
+  PlanStep,
+  TaskDetail,
+  TaskEstimate,
+  TaskKind,
+  TaskPermissions,
+  TaskPrefs,
+  TaskResource,
+  TaskResponse,
+  TaskStatus,
+  TaskStep,
+  TaskStepAction,
+  TaskStepStatus,
+  TaskSummary,
+  TasksResponse,
+} from "./tasks";
 export type {
   AdminOverview,
   AdminTestAiRequest,

@@ -9,6 +9,9 @@ export const LIMITS = {
   aiCheaperModelAt: 0.8,
   guest: {
     messagesPerDay: 5,
+    /** Background tasks a guest can approve per day, and run at once. */
+    tasksPerDay: 2,
+    activeTasks: 1,
   },
   /**
    * Per network (hashed IP), on top of the per-person limits, so clearing cookies or making
@@ -17,6 +20,7 @@ export const LIMITS = {
   ip: {
     guestMessagesPerDay: 5,
     messagesPerDay: 100,
+    guestTasksPerDay: 4,
   },
   user: {
     messagesPerDay: 30,
@@ -26,6 +30,21 @@ export const LIMITS = {
     shieldChecksPerDay: 5,
     securityWatches: 2,
     designReviewsPerDay: 5,
+    /** Background tasks a signed-in person can approve per day, and run at once. */
+    tasksPerDay: 20,
+    activeTasks: 3,
+  },
+  tasks: {
+    /** Most steps one task may have. */
+    maxSteps: 20,
+    /** Longest a task may run, from its first step, in minutes. */
+    maxMinutes: 60,
+    /** Plans (task drafts) one person or network can ask for per hour. */
+    plansPerHour: 30,
+    /** Guest tasks are deleted this many days after they were created. */
+    guestRetentionDays: 7,
+    /** Tasks up to this many steps count as small (a person may let them start without a plan). */
+    smallTaskSteps: 3,
   },
   auth: {
     /** How long a sign-in session lasts, in days. */

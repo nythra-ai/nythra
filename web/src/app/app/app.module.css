@@ -554,3 +554,17 @@
     order: 2;
   }
 }
+
+/* Task settings (phase 05) */
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.checkRow input {
+  margin-top: 4px;
+}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
+  TaskResponse,
   ChatContext,
   ChatRequest,
   ChatStreamEvent,
@@ -128,6 +129,7 @@ export function Chat() {
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [planning, setPlanning] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -308,6 +310,23 @@ export function Chat() {
     inputRef.current?.focus();
   }
 
+  /** Turns this conversation into a background task; its plan opens on the Tasks page. */
+  async function summarizeAsTask() {
+    if (streaming || planning) return;
+    setPlanning(true);
+    setError(null);
+    const body = me
+      ? { kind: "summarize-conversation", conversationId: activeId, start: true }
+      : { kind: "summarize-conversation", history: guestHistory(turns, false), start: true };
+    const result = await apiSend<TaskResponse>("POST", "/tasks", body);
+    setPlanning(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    router.push(`/app/tasks?id=${result.data.task.id}`);
+  }
+
   function stop() {
     abortRef.current?.abort();
   }
@@ -467,6 +486,17 @@ export function Chat() {
               <span className={styles.quota} data-testid="chat-quota">
                 {remaining} {remaining === 1 ? "message" : "messages"} left today
               </span>
+            )}
+            {turns.some((turn) => turn.answers.some((answer) => answer.content)) && (me === null || activeId) && (
+              <button
+                type="button"
+                className={styles.taskButton}
+                onClick={summarizeAsTask}
+                disabled={streaming || planning}
+                data-testid="summarize-task"
+              >
+                {planning ? "Planning…" : "Summarize as a task"}
+              </button>
             )}
             {me ? (
               <button type="button" className={styles.smallButton} onClick={() => setListOpen((open) => !open)} aria-expanded={listOpen}>

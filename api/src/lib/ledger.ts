@@ -26,7 +26,11 @@ export function ledgerStatement(db: D1Database, entry: LedgerEntry) {
     .prepare(
       `INSERT INTO ledger (id, created_at, day, user_id, subject, feature, provider, model, mode,
          tokens_in, tokens_out, units, cost_usd, status, generation_id)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
+       VALUES (?1, ?2, ?3,
+         -- A call that finishes after "Delete all my data" no longer points at the person.
+         (SELECT id FROM users WHERE id = ?4),
+         CASE WHEN ?4 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users WHERE id = ?4) THEN 'deleted' ELSE ?5 END,
+         ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
     )
     .bind(
       randomToken(16),

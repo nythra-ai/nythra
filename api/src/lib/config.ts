@@ -1,4 +1,5 @@
 import { LIMITS } from "@nythra/shared";
+import type { TaskParams } from "../tasks/engine";
 
 type Widen<T> = T extends number ? number : { [K in keyof T]: Widen<T[K]> };
 export type Limits = Widen<typeof LIMITS>;
@@ -52,7 +53,7 @@ export type Vars = {
   TEST_LIMITS?: string;
 };
 
-export type Bindings = { DB: D1Database; ASSETS: Fetcher } & Vars & Secrets;
+export type Bindings = { DB: D1Database; ASSETS: Fetcher; TASKS: Workflow<TaskParams> } & Vars & Secrets;
 
 const MIN_SECRET_LENGTH = 32;
 

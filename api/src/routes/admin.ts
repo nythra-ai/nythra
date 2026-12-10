@@ -8,7 +8,7 @@ import type {
 import type { AppEnv } from "../lib/app-env";
 import { auditStatement } from "../lib/audit";
 import { budgetMode, readBudget } from "../lib/budget";
-import { GateError, startAi } from "../lib/gateway";
+import { GateError, gateOf, startAi } from "../lib/gateway";
 import { fail, readJson } from "../lib/http";
 import { isPaused, setPausedStatement } from "../lib/settings";
 import { tavilySearch } from "../lib/tavily";
@@ -105,7 +105,7 @@ admin.post("/test-ai", async (c) => {
   const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
   if (!prompt || prompt.length > 500) return fail(c, 400, "Write a prompt of up to 500 characters.");
   try {
-    const call = await startAi(c, {
+    const call = await startAi(await gateOf(c), {
       feature: "admin.test",
       role: "default",
       messages: [{ role: "user", content: prompt }],
