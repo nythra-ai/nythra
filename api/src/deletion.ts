@@ -35,6 +35,16 @@ export const USER_DATA_STEPS: Step[] = [
       // instr, not LIKE: D1 rejects LIKE patterns this long ("pattern too complex").
       db.prepare("DELETE FROM rate_limits WHERE instr(key, ?1) > 0").bind(`:${who.emailKey}:`),
   },
+  {
+    table: "quota_usage",
+    statement: (db, who) => db.prepare("DELETE FROM quota_usage WHERE subject = ?1").bind(`user:${who.userId}`),
+  },
+  {
+    // Costs stay (the day's budget must still add up), but no longer point at the person.
+    table: "ledger",
+    statement: (db, who) =>
+      db.prepare("UPDATE ledger SET user_id = NULL, subject = 'deleted' WHERE user_id = ?1").bind(who.userId),
+  },
   { table: "users", statement: (db, who) => db.prepare("DELETE FROM users WHERE id = ?1").bind(who.userId) },
 ];
 
@@ -44,6 +54,10 @@ export const NO_USER_DATA_TABLES: Record<string, string> = {
   _cf_KV: "D1 internal.",
   _cf_METADATA: "D1 internal.",
   sqlite_sequence: "SQLite internal.",
+  budget_days: "Global spend per day; no person in it.",
+  settings: "Admin switches such as Pause.",
+  tavily_cache: "Shared 24-hour search cache, not linked to anyone.",
+  tavily_months: "Global search credit count per month.",
 };
 
 /** R2 prefixes holding a person's files. None yet; File Lab and Studio phases add theirs. */

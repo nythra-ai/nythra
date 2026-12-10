@@ -27,6 +27,8 @@ export type Me = {
   displayName: string | null;
   methods: SignInMethod[];
   createdAt: string;
+  /** Can open /app/admin. */
+  admin: boolean;
 };
 
 export type MeResponse = { user: Me } | { user: null };
@@ -56,3 +58,54 @@ export type SessionsResponse = { sessions: SessionInfo[] };
 export const DELETE_CONFIRMATION = "DELETE";
 
 export type DeleteAccountRequest = { confirm: string };
+
+export type QuotaKind = "messages" | "research" | "uploads" | "shieldChecks" | "designReviews";
+
+export type QuotaMeter = {
+  kind: QuotaKind;
+  label: string;
+  used: number;
+  limit: number;
+  remaining: number;
+};
+
+/** What the app shows everyone: is Nythra paused, which mode it is in, what is left today. */
+export type StatusResponse = {
+  paused: boolean;
+  mode: "normal" | "cheaper" | "low-power";
+  signedIn: boolean;
+  quotas: QuotaMeter[];
+  /** Next 00:00 UTC, ISO 8601. */
+  resetsAt: string;
+};
+
+export type CostRow = { key: string; calls: number; costUsd: number; tokensIn: number; tokensOut: number };
+
+export type AdminOverview = {
+  paused: boolean;
+  pausedAt: string | null;
+  mode: "normal" | "cheaper" | "low-power";
+  budget: { day: string; limitUsd: number; spentUsd: number; reservedUsd: number };
+  today: { byFeature: CostRow[]; byModel: CostRow[]; totalUsd: number };
+  last30Days: { byFeature: CostRow[]; byModel: CostRow[]; totalUsd: number };
+  tavily: { month: string; used: number; limit: number; cacheEntries: number };
+  emailsToday: { sent: number; limit: number };
+  users: { total: number; activeToday: number; active7Days: number };
+};
+
+export type AdminTestAiRequest = { prompt: string };
+export type AdminTestAiResponse = {
+  text: string;
+  model: string;
+  mode: "normal" | "cheaper" | "low-power";
+  tokensIn: number;
+  tokensOut: number;
+  costUsd: number;
+};
+
+export type AdminTestSearchRequest = { query: string };
+export type AdminTestSearchResponse = {
+  cached: boolean;
+  credits: number;
+  results: { title: string; url: string }[];
+};

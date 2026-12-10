@@ -30,10 +30,17 @@ export function AccountNav() {
   return (
     <nav className={styles.accountNav} aria-label="Account">
       {me.user ? (
-        <Link href="/app/account" className={styles.accountLink} data-testid="nav-account">
-          <span className={styles.accountLabel}>Account</span>
-          <span className={styles.accountEmail}>{me.user.email}</span>
-        </Link>
+        <>
+          {me.user.admin && (
+            <Link href="/app/admin" className={styles.adminLink} data-testid="nav-admin">
+              Admin
+            </Link>
+          )}
+          <Link href="/app/account" className={styles.accountLink} data-testid="nav-account">
+            <span className={styles.accountLabel}>Account</span>
+            <span className={styles.accountEmail}>{me.user.email}</span>
+          </Link>
+        </>
       ) : (
         <Link href="/app/login" className={styles.accountLink} data-testid="nav-sign-in">
           Sign in

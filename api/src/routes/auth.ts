@@ -81,7 +81,7 @@ auth.post("/email/start", async (c) => {
         `It works once and expires in ${LIMITS.auth.codeTtlMinutes} minutes.`,
         "If you did not ask for this code, you can ignore this email. Nobody can sign in without it.",
       ].join("\n\n"),
-    });
+    }, { feature: "auth.code", userId: null });
   } catch (error) {
     if (error instanceof EmailUnavailableError) return fail(c, 503, "The code could not be sent. Try again later.");
     throw error;

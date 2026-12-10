@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import path from "node:path";
 import { expect, type APIRequestContext, type BrowserContext } from "@playwright/test";
@@ -97,4 +98,17 @@ export async function useClientIp(context: BrowserContext, ip: string) {
   await context.route(`${BASE_URL}/api/**`, (route) =>
     route.continue({ headers: { ...route.request().headers(), "cf-connecting-ip": ip } }),
   );
+}
+
+/** Same as ADMIN_EMAILS in api/scripts/e2e-serve.mjs. */
+export const ADMIN_EMAIL = "admin-e2e@example.test";
+
+/** True when the e2e Worker got real provider keys (env or api/.dev.vars). */
+export function hasProviderKey(name: "OPENROUTER_API_KEY" | "TAVILY_API_KEY"): boolean {
+  if (process.env[name]) return true;
+  const file = path.join(API_DIR, ".dev.vars");
+  if (!existsSync(file)) return false;
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .some((line) => line.startsWith(`${name}=`) && line.length > name.length + 1);
 }

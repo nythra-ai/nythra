@@ -26,6 +26,7 @@ account.get("/me", async (c) => {
       displayName: session.user.displayName,
       methods,
       createdAt: new Date(session.user.createdAt).toISOString(),
+      admin: c.var.config.adminEmails.includes(session.user.email.toLowerCase()),
     },
   });
 });
@@ -80,7 +81,7 @@ account.post("/account/delete", async (c) => {
         "Every device that was signed in is now signed out. If you sign in again later, you will start with a new, empty account.",
         "If you did not do this, reply to this email.",
       ].join("\n\n"),
-    });
+    }, { feature: "account.deleted", userId: null });
   } catch {
     // The data is already gone; a missing confirmation email must not undo or block that.
     console.error("Deletion confirmation email could not be sent");

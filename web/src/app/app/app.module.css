@@ -394,3 +394,137 @@
     max-width: 150px;
   }
 }
+
+/* Gateway status and admin (phase 03) */
+
+.banner {
+  max-width: 720px;
+  margin-bottom: 28px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 207, 140, 0.35);
+  border-radius: 12px;
+  background: rgba(255, 207, 140, 0.06);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.meter {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px;
+  border: 1px solid rgba(237, 232, 245, 0.08);
+  border-radius: 12px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.meter + .accountNav {
+  margin-top: 0;
+}
+
+.meterTitle,
+.meterNote {
+  color: var(--muted);
+}
+
+.meterNote {
+  font-size: 11px;
+}
+
+.meterRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+}
+
+.meterBar {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(237, 232, 245, 0.1);
+  overflow: hidden;
+}
+
+.meterBar span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.adminLink {
+  display: block;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(237, 232, 245, 0.12);
+  border-radius: 12px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.tableWrap {
+  padding: 8px 0 16px;
+  border-top: 1px solid rgba(237, 232, 245, 0.07);
+  overflow-x: auto;
+}
+
+.tableTitle {
+  margin: 8px 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.table th,
+.table td {
+  padding: 6px 10px 6px 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    flex-wrap: wrap;
+  }
+
+  .meter {
+    order: 3;
+    flex-basis: 100%;
+    margin-top: 0;
+    padding: 8px 10px;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+
+  .meterTitle,
+  .meterNote {
+    display: none;
+  }
+
+  .meterRow {
+    grid-column: 1 / -1;
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+  }
+
+  .meterBar {
+    grid-column: auto;
+  }
+
+  .meter + .accountNav {
+    margin-left: auto;
+  }
+}

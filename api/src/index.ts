@@ -8,8 +8,10 @@ import { hmacHex } from "./lib/crypto";
 import { csrfGuard } from "./lib/guard";
 import { loadSession } from "./lib/session";
 import { account } from "./routes/account";
+import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
 import { dev } from "./routes/dev";
+import { status } from "./routes/status";
 
 const api = new Hono<AppEnv>().basePath("/api");
 
@@ -68,6 +70,8 @@ api.get("/health", async (c) => {
 
 api.route("/auth", auth);
 api.route("/", account);
+api.route("/", status);
+api.route("/admin", admin);
 api.route("/dev", dev);
 
 api.notFound((c) => c.json<ApiError>({ error: "Not found" }, 404));

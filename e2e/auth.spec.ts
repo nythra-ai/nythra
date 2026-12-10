@@ -124,6 +124,7 @@ test("delete all my data removes every row that belongs to the person", async ({
     if (columns.includes("user_id")) checks.push(`user_id = ${sqlString(userId)}`);
     if (columns.includes("id") && table === "users") checks.push(`id = ${sqlString(userId)}`);
     if (columns.includes("email")) checks.push(`email = ${sqlString(email)}`);
+    if (columns.includes("subject")) checks.push(`subject = ${sqlString(`user:${userId}`)}`);
     if (table === "rate_limits") checks.push(`instr(key, ${sqlString(`:${emailKey(email)}:`)}) > 0`);
     if (table === "dev_outbox") continue; // checked below: only the confirmation is left
     if (checks.length === 0) continue;

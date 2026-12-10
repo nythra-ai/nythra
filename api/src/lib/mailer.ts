@@ -1,7 +1,12 @@
 import type { Config } from "./config";
 import { randomToken } from "./crypto";
+import { ledgerStatement } from "./ledger";
+import { consumeQuota, refundQuota } from "./quota";
+import { utcDay } from "./time";
 
 export type Email = { to: string; subject: string; text: string };
+/** What the email is for, and whose it is, for the ledger. */
+export type EmailMeta = { feature: string; userId: string | null };
 
 export class EmailUnavailableError extends Error {
   constructor(message = "Email is not configured") {
@@ -26,7 +31,7 @@ function toHtml(text: string): string {
  * Sends an email. In development it is recorded in the dev outbox (and only goes out
  * through Resend when EMAIL_SEND_IN_DEV=1); in production it goes through Resend.
  */
-export async function sendEmail(db: D1Database, config: Config, email: Email): Promise<void> {
+export async function sendEmail(db: D1Database, config: Config, email: Email, meta: EmailMeta): Promise<void> {
   if (!config.email) throw new EmailUnavailableError();
 
   if (config.isDev) {
@@ -38,6 +43,10 @@ export async function sendEmail(db: D1Database, config: Config, email: Email): P
   }
 
   if (!config.email.resendKey) throw new EmailUnavailableError();
+  // Global daily cap under Resend's free 100 per day. Email is not stopped by Pause: sign-in needs it.
+  const day = utcDay();
+  const cap = [{ subject: "global", limit: config.limits.emailsPerDay }];
+  if (!(await consumeQuota(db, "emails", cap, day)).ok) throw new EmailUnavailableError("Daily email limit reached");
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -52,9 +61,14 @@ export async function sendEmail(db: D1Database, config: Config, email: Email): P
       html: toHtml(email.text),
     }),
   });
+  const subject = meta.userId ? `user:${meta.userId}` : "system";
   if (!response.ok) {
+    await refundQuota(db, "emails", cap, day);
+    await ledgerStatement(db, { userId: meta.userId, subject, feature: meta.feature, provider: "resend", units: 0, costUsd: 0, status: "error" }).run();
     // Never log the address or the message; the status is enough to debug.
     console.error(`Resend refused the email: ${response.status}`);
     throw new EmailUnavailableError("Email could not be sent");
   }
+  // Resend's free plan has no per-email price; the count is what is limited.
+  await ledgerStatement(db, { userId: meta.userId, subject, feature: meta.feature, provider: "resend", units: 1, costUsd: 0, status: "ok" }).run();
 }

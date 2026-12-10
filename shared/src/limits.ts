@@ -10,6 +10,14 @@ export const LIMITS = {
   guest: {
     messagesPerDay: 5,
   },
+  /**
+   * Per network (hashed IP), on top of the per-person limits, so clearing cookies or making
+   * many accounts does not multiply the allowance.
+   */
+  ip: {
+    guestMessagesPerDay: 5,
+    messagesPerDay: 100,
+  },
   user: {
     messagesPerDay: 30,
     researchPerDay: 5,
@@ -37,8 +45,10 @@ export const LIMITS = {
   },
   /** Largest file File Lab accepts, in bytes. */
   maxFileBytes: 10 * 1024 * 1024,
-  /** Tavily searches per month, kept under the free 1,000. */
+  /** Tavily credits per month, kept under the free 1,000 (basic search = 1, advanced = 2). */
   tavilySearchesPerMonth: 900,
+  /** Emails sent through Resend per UTC day, kept under the free 100. */
+  emailsPerDay: 90,
   /** How long a Tavily result is reused, in seconds. */
   tavilyCacheSeconds: 24 * 60 * 60,
 } as const;

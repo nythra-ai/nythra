@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import type { ApiError } from "@nythra/shared";
 import type { AppEnv } from "./app-env";
 
-export function fail(c: Context<AppEnv>, status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 503, error: string) {
+export function fail(c: Context<AppEnv>, status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 429 | 502 | 503, error: string) {
   return c.json<ApiError>({ error }, status);
 }
 

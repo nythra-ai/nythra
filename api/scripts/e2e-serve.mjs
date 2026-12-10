@@ -4,7 +4,17 @@
 //   node scripts/e2e-serve.mjs main    → :8788, Turnstile test key that always passes
 //   node scripts/e2e-serve.mjs reject  → :8789, Turnstile test key that always fails
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+
+/** Only the provider keys are taken from the environment or .dev.vars; nothing else. */
+function providerKey(name) {
+  if (process.env[name]) return process.env[name];
+  if (!existsSync(".dev.vars")) return "";
+  const line = readFileSync(".dev.vars", "utf8")
+    .split("\n")
+    .find((row) => row.startsWith(`${name}=`));
+  return line ? line.slice(name.length + 1).trim() : "";
+}
 
 const mode = process.argv[2] === "reject" ? "reject" : "main";
 const port = mode === "reject" ? 8789 : 8788;
@@ -24,6 +34,12 @@ const vars = {
   RESEND_API_KEY: "",
   GOOGLE_CLIENT_ID: "",
   GOOGLE_CLIENT_SECRET: "",
+  // Real providers, so tests see real models, real costs and real search results.
+  OPENROUTER_API_KEY: providerKey("OPENROUTER_API_KEY"),
+  TAVILY_API_KEY: providerKey("TAVILY_API_KEY"),
+  ADMIN_EMAILS: "admin-e2e@example.test",
+  // Tiny numbers so tests cannot spend real money: 2 cents a day, 4 messages per person.
+  TEST_LIMITS: JSON.stringify({ aiBudgetUsdPerDay: 0.02, user: { messagesPerDay: 4 } }),
 };
 
 mkdirSync("../web/out", { recursive: true });

@@ -19,6 +19,8 @@ EMAIL_SEND_IN_DEV=0
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
-# Later phases:
-# OPENROUTER_API_KEY=
-# TAVILY_API_KEY=
+# AI gateway (phase 03). Empty = AI or web search is off.
+OPENROUTER_API_KEY=
+TAVILY_API_KEY=
+# Emails allowed into /app/admin (comma-separated).
+ADMIN_EMAILS=

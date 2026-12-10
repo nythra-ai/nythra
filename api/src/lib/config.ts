@@ -1,3 +1,26 @@
+import { LIMITS } from "@nythra/shared";
+
+type Widen<T> = T extends number ? number : { [K in keyof T]: Widen<T[K]> };
+export type Limits = Widen<typeof LIMITS>;
+
+/** Copies numbers from `override` onto `base`, key by key; anything else is ignored. */
+export function mergeLimits(base: Limits, override: unknown): Limits {
+  const merge = (target: Record<string, unknown>, patch: unknown): Record<string, unknown> => {
+    const out: Record<string, unknown> = { ...target };
+    if (!patch || typeof patch !== "object") return out;
+    for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
+      const current = target[key];
+      if (typeof current === "number" && typeof value === "number" && Number.isFinite(value) && value >= 0) {
+        out[key] = value;
+      } else if (current && typeof current === "object") {
+        out[key] = merge(current as Record<string, unknown>, value);
+      }
+    }
+    return out;
+  };
+  return merge(base as unknown as Record<string, unknown>, override) as unknown as Limits;
+}
+
 /**
  * Everything the Worker reads from its environment, checked in one place.
  * Missing configuration turns a feature off (fail closed); it never falls back to something insecure.
@@ -9,6 +32,10 @@ export type Secrets = {
   TURNSTILE_SECRET_KEY?: string;
   RESEND_API_KEY?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  OPENROUTER_API_KEY?: string;
+  TAVILY_API_KEY?: string;
+  /** Comma-separated emails allowed into /app/admin. Kept secret: it names people. */
+  ADMIN_EMAILS?: string;
 };
 
 /** Plain variables, from `vars` in wrangler.jsonc, overridable in `.dev.vars`. */
@@ -21,6 +48,8 @@ export type Vars = {
   GOOGLE_CLIENT_ID?: string;
   /** "1" sends email through Resend during local development too. */
   EMAIL_SEND_IN_DEV?: string;
+  /** Development only: JSON that overrides numbers in LIMITS, so tests can use tiny budgets. */
+  TEST_LIMITS?: string;
 };
 
 export type Bindings = { DB: D1Database; ASSETS: Fetcher } & Vars & Secrets;
@@ -38,6 +67,10 @@ export type Config = {
   turnstile: { siteKey: string; secretKey: string } | null;
   email: { resendKey: string | null; from: string; sendInDev: boolean } | null;
   google: { clientId: string; clientSecret: string } | null;
+  openRouterKey: string | null;
+  tavilyKey: string | null;
+  adminEmails: string[];
+  limits: Limits;
 };
 
 function clean(value: string | undefined): string | null {
@@ -67,6 +100,15 @@ export function readConfig(env: Vars & Secrets): Config {
   const clientId = clean(env.GOOGLE_CLIENT_ID);
   const clientSecret = clean(env.GOOGLE_CLIENT_SECRET);
 
+  let limits: Limits = LIMITS;
+  if (isDev && env.TEST_LIMITS) {
+    try {
+      limits = mergeLimits(LIMITS, JSON.parse(env.TEST_LIMITS));
+    } catch {
+      limits = LIMITS;
+    }
+  }
+
   return {
     isDev,
     sessionSecret,
@@ -75,5 +117,12 @@ export function readConfig(env: Vars & Secrets): Config {
     turnstile: siteKey && turnstileSecret ? { siteKey, secretKey: turnstileSecret } : null,
     email,
     google: clientId && clientSecret ? { clientId, clientSecret } : null,
+    openRouterKey: clean(env.OPENROUTER_API_KEY),
+    tavilyKey: clean(env.TAVILY_API_KEY),
+    adminEmails: (env.ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((email) => email.trim().toLowerCase())
+      .filter((email) => email.includes("@")),
+    limits,
   };
 }

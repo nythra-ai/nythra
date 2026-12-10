@@ -5,7 +5,9 @@ export type AuditAction =
   | "login.google"
   | "logout"
   | "logout.everywhere"
-  | "account.deleted";
+  | "account.deleted"
+  | "admin.pause"
+  | "admin.unpause";
 
 /** Records what happened, never secrets: no codes, tokens or cookies. */
 export function auditStatement(db: D1Database, userId: string | null, action: AuditAction, detail?: string) {
