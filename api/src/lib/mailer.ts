@@ -1,0 +1,60 @@
+import type { Config } from "./config";
+import { randomToken } from "./crypto";
+
+export type Email = { to: string; subject: string; text: string };
+
+export class EmailUnavailableError extends Error {
+  constructor(message = "Email is not configured") {
+    super(message);
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}
+
+/** Plain, readable HTML version of a text email. */
+function toHtml(text: string): string {
+  const paragraphs = text
+    .split(/\n{2,}/)
+    .map((block) => `<p style="margin:0 0 16px">${escapeHtml(block).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+  return `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1e1533;max-width:520px">${paragraphs}</div>`;
+}
+
+/**
+ * Sends an email. In development it is recorded in the dev outbox (and only goes out
+ * through Resend when EMAIL_SEND_IN_DEV=1); in production it goes through Resend.
+ */
+export async function sendEmail(db: D1Database, config: Config, email: Email): Promise<void> {
+  if (!config.email) throw new EmailUnavailableError();
+
+  if (config.isDev) {
+    await db
+      .prepare("INSERT INTO dev_outbox (id, to_email, subject, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5)")
+      .bind(randomToken(16), email.to, email.subject, email.text, Date.now())
+      .run();
+    if (!config.email.sendInDev) return;
+  }
+
+  if (!config.email.resendKey) throw new EmailUnavailableError();
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.email.resendKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: config.email.from,
+      to: [email.to],
+      subject: email.subject,
+      text: email.text,
+      html: toHtml(email.text),
+    }),
+  });
+  if (!response.ok) {
+    // Never log the address or the message; the status is enough to debug.
+    console.error(`Resend refused the email: ${response.status}`);
+    throw new EmailUnavailableError("Email could not be sent");
+  }
+}

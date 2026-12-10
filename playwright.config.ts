@@ -4,7 +4,9 @@ import { defineConfig } from "@playwright/test";
  * End-to-end tests run in real Chrome against the production shape: the static web
  * build served by the Worker (wrangler dev) together with the API and local D1.
  */
-const BASE_URL = process.env.E2E_BASE_URL ?? "http://127.0.0.1:8787";
+const BASE_URL = process.env.E2E_BASE_URL ?? "http://127.0.0.1:8788";
+/** A second Worker whose Turnstile check always fails (Cloudflare test key). */
+export const REJECT_URL = "http://127.0.0.1:8789";
 
 // Real GPU on macOS; software WebGL elsewhere (e.g. CI).
 const webglArgs =
@@ -27,7 +29,7 @@ export default defineConfig({
   projects: [
     {
       name: "webgl",
-      testMatch: ["app.spec.ts", "landing.spec.ts"],
+      testMatch: ["app.spec.ts", "landing.spec.ts", "auth.spec.ts"],
       use: { launchOptions: { args: webglArgs } },
     },
     {
@@ -41,10 +43,19 @@ export default defineConfig({
       use: { javaScriptEnabled: false },
     },
   ],
-  webServer: {
-    command: "npm run build -w @nythra/web && npm run e2e:serve -w @nythra/api",
-    url: `${BASE_URL}/api/health`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
-  },
+  // Own ports and own local D1 (api/.wrangler/e2e-*), so tests never touch the dev database.
+  webServer: [
+    {
+      command: "npm run build -w @nythra/web && npm run e2e:serve -w @nythra/api",
+      url: `${BASE_URL}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 240_000,
+    },
+    {
+      command: "npm run e2e:serve:reject -w @nythra/api",
+      url: `${REJECT_URL}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 240_000,
+    },
+  ],
 });

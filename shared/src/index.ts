@@ -1,2 +1,15 @@
 export { LIMITS } from "./limits";
-export type { ApiError, HealthResponse } from "./api";
+export { DELETE_CONFIRMATION } from "./api";
+export type {
+  ApiError,
+  AuthMethodsResponse,
+  DeleteAccountRequest,
+  EmailStartRequest,
+  EmailVerifyRequest,
+  HealthResponse,
+  Me,
+  MeResponse,
+  SessionInfo,
+  SessionsResponse,
+  SignInMethod,
+} from "./api";

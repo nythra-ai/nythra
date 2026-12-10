@@ -1,0 +1,56 @@
+/**
+ * "Delete all my data": the one registry of everything Nythra stores about a person.
+ *
+ * Every phase that adds a table or an R2 prefix holding user data MUST add it here.
+ * The end-to-end test fails when a table exists in D1 that is in neither list below.
+ */
+
+export type DeletionSubject = {
+  userId: string;
+  email: string;
+  /** HMAC of the email, as used in rate-limit keys. */
+  emailKey: string;
+};
+
+type Step = { table: string; statement: (db: D1Database, who: DeletionSubject) => D1PreparedStatement };
+
+/** Tables with rows that belong to a person, deleted in this order (users last). */
+export const USER_DATA_STEPS: Step[] = [
+  { table: "sessions", statement: (db, who) => db.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(who.userId) },
+  {
+    table: "audit_log",
+    statement: (db, who) => db.prepare("DELETE FROM audit_log WHERE user_id = ?1").bind(who.userId),
+  },
+  {
+    table: "login_codes",
+    statement: (db, who) => db.prepare("DELETE FROM login_codes WHERE email = ?1").bind(who.email),
+  },
+  {
+    table: "dev_outbox",
+    statement: (db, who) => db.prepare("DELETE FROM dev_outbox WHERE to_email = ?1").bind(who.email),
+  },
+  {
+    table: "rate_limits",
+    statement: (db, who) =>
+      // instr, not LIKE: D1 rejects LIKE patterns this long ("pattern too complex").
+      db.prepare("DELETE FROM rate_limits WHERE instr(key, ?1) > 0").bind(`:${who.emailKey}:`),
+  },
+  { table: "users", statement: (db, who) => db.prepare("DELETE FROM users WHERE id = ?1").bind(who.userId) },
+];
+
+/** Tables that hold no personal data, with the reason. */
+export const NO_USER_DATA_TABLES: Record<string, string> = {
+  d1_migrations: "Migration bookkeeping.",
+  _cf_KV: "D1 internal.",
+  _cf_METADATA: "D1 internal.",
+  sqlite_sequence: "SQLite internal.",
+};
+
+/** R2 prefixes holding a person's files. None yet; File Lab and Studio phases add theirs. */
+export const USER_FILE_PREFIXES: ((who: DeletionSubject) => string)[] = [];
+
+export const USER_DATA_TABLES = USER_DATA_STEPS.map((step) => step.table);
+
+export function deletionStatements(db: D1Database, who: DeletionSubject): D1PreparedStatement[] {
+  return USER_DATA_STEPS.map((step) => step.statement(db, who));
+}

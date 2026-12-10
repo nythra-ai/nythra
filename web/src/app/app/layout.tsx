@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NythraMark } from "@/components/NythraMark";
+import { AccountNav } from "./AccountNav";
 import styles from "./app.module.css";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <span>Nythra</span>
         </Link>
         {/* Workspaces are listed here once each one works end to end. */}
+        <AccountNav />
       </aside>
       <main className={styles.main}>{children}</main>
     </div>

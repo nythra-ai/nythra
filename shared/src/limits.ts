@@ -19,6 +19,22 @@ export const LIMITS = {
     securityWatches: 2,
     designReviewsPerDay: 5,
   },
+  auth: {
+    /** How long a sign-in session lasts, in days. */
+    sessionDays: 30,
+    /** How long an email sign-in code stays valid, in minutes. */
+    codeTtlMinutes: 10,
+    /** Wrong or right, a code can be tried this many times. */
+    codeMaxAttempts: 5,
+    /** Sign-in codes one email address can receive per hour. */
+    codesPerEmailPerHour: 5,
+    /** Sign-in codes one IP address can request per hour. */
+    codesPerIpPerHour: 20,
+    /** Code checks one IP address can make per hour. */
+    verifiesPerIpPerHour: 40,
+    /** Google sign-in attempts one IP address can start per hour. */
+    googleStartsPerIpPerHour: 30,
+  },
   /** Largest file File Lab accepts, in bytes. */
   maxFileBytes: 10 * 1024 * 1024,
   /** Tavily searches per month, kept under the free 1,000. */

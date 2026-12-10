@@ -10,15 +10,19 @@
 - **Nythra**: AI agent berbentuk web, **publik gratis**, **seluruh konten berbahasa Inggris** (target global). Nama kata ciptaan, nuansa lembut, misterius, gelap, partikel.
 - Prinsip utama dari user: **bukan sekadar chatbot**. Setiap fitur harus benar-benar berfungsi dari ujung ke ujung dengan data asli (tanpa tombol palsu atau "coming soon" yang disamarkan) dan dites otomatis di browser asli (Playwright) sebelum dianggap selesai.
 - Kode dimulai dari **landing page** di folder `web/` (Next.js). Adegan 1–6 selesai dan landing siap rilis (optimasi, tampilan cadangan, logo/ikon, SEO, copy dikonfirmasi); tinggal domain + `SITE_URL` (lihat bagian Landing page). Git lokal aktif (branch `main`); GitHub diurus di akhir (fase 12), bersama domain.
-- **Cara membangun (diputuskan):** per fase memakai prompt di `prompts/` (`00-master.md` + satu file per fase, 01–12). **Fase 01 (fondasi) selesai.** Berikutnya fase 02 (akun).
+- **Cara membangun (diputuskan):** per fase memakai prompt di `prompts/` (`00-master.md` + satu file per fase, 01–12). **Fase 01 (fondasi) dan 02 (akun) selesai.** Berikutnya fase 03 (kuota & anggaran).
 
-## Struktur & perintah (fase 01)
+## Struktur & perintah
 - Workspace npm di root: `web/` (Next.js, **ekspor statis**), `api/` (Cloudflare Worker **Hono** + D1, sekaligus menyajikan `web/out` sebagai file statis di domain yang sama; `run_worker_first` hanya untuk `/api/*`), `shared/` (tipe API + `limits.ts`, satu-satunya tempat angka kuota/anggaran), `e2e/` (Playwright).
 - Alasan ekspor statis: plan gratis Workers membatasi CPU 10 ms/request, render React di server berisiko; file statis gratis dan tidak memakan CPU. Konsekuensi: tidak ada render server di web; halaman dinamis dirender di browser atau oleh API Worker. `cacheComponents` dimatikan (bentrok dengan ekspor); route robots/sitemap/llms.txt memakai `force-static`.
 - Web memanggil API di origin yang sama (`/api/...`); saat dev, Next meneruskan `/api/*` ke `wrangler dev` (port 8787), jadi tanpa CORS.
-- Perintah (dari root): `npm run dev` (web :3210 + api :8787, migrasi lokal otomatis), `npm run check` (tsc + eslint semua), `npm run build` (ekspor web + dry-run deploy Worker), `npm run test:e2e` (Playwright, menyalakan build + Worker sendiri; proyek `webgl`, `no-webgl`, `no-js`).
+- Perintah (dari root): `npm run dev` (web :3210 + api :8787, migrasi lokal otomatis), `npm run check` (tsc + eslint semua), `npm run build` (ekspor web + dry-run deploy Worker), `npm run test:unit` (Vitest, logika murni di `api/test/`), `npm run test:e2e` (Playwright, menyalakan build + 2 Worker uji sendiri di :8788 dan :8789 dengan D1 terpisah `api/.wrangler/e2e-*`, nilai uji tetap di `api/scripts/e2e-serve.mjs`, tidak membaca `.dev.vars`; proyek `webgl`, `no-webgl`, `no-js`).
 - D1: migrasi di `api/migrations/`; `database_id` di `api/wrangler.jsonc` masih placeholder, ganti saat rilis. Rahasia lokal di `api/.dev.vars` (contoh: `.dev.vars.example`), produksi lewat `wrangler secret`.
 - Versi paket visual landing (three, drei, fiber, postprocessing, gsap, lenis) dikunci persis; jangan dinaikkan tanpa cek visual.
+- Konfigurasi Worker: variabel publik di `vars` `wrangler.jsonc` (`ENVIRONMENT`, `APP_ORIGIN` daftar origin dipisah koma, yang pertama alamat publik; `TURNSTILE_SITE_KEY`, `EMAIL_FROM`, `GOOGLE_CLIENT_ID`, `EMAIL_SEND_IN_DEV`), rahasia (`SESSION_SECRET` ≥ 32 karakter, `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`, `GOOGLE_CLIENT_SECRET`) di `.dev.vars`/`wrangler secret`. Nilai kosong = fitur mati (fail closed), dibaca di `api/src/lib/config.ts`. `api/.dev.vars` lokal sudah dibuat (secret acak + kunci uji Turnstile).
+- Fase 02 (akun): kode email 6 digit (HMAC di D1, 10 menit, sekali pakai, maks 5 coba, rate limit per email/IP di D1), Turnstile wajib, sesi cookie `__Host-nythra_session` (HttpOnly, Secure, Lax, 30 hari, ditandatangani HMAC, di D1 disimpan SHA-256 tokennya, rotasi saat login), CSRF (mutasi wajib JSON + Origin sendiri/`APP_ORIGIN`), cookie tamu `__Host-nythra_guest` (acak, tanpa data pribadi, tidak digabung saat login), audit log. Halaman `/app/login` dan `/app/account`. Di dev, email masuk **dev outbox** (`GET /api/dev/outbox?to=`, 404 di produksi); `EMAIL_SEND_IN_DEV=1` + `RESEND_API_KEY` untuk kirim sungguhan.
+- **Registri "Delete all my data"**: `api/src/deletion.ts`. Setiap fase yang menambah tabel/prefix R2 berisi data user WAJIB menambahkannya di sini; tes e2e gagal kalau ada tabel D1 yang tidak ada di registri maupun di daftar `NO_USER_DATA_TABLES`.
+- Catatan teknis: D1 menolak pola `LIKE` yang panjang ("pattern too complex"), pakai `instr()`. Kunci rahasia uji Turnstile "1x" menerima token apa pun (beda dari dokumentasi); tes gagal-Turnstile memakai Worker kedua dengan kunci "2x". Header `CF-Connecting-IP` di tes hanya untuk request ke Worker (kalau ikut ke server Turnstile, widget ditolak).
 - npm 11: skrip instal `esbuild` dan `workerd` disetujui lewat `allowScripts` di `package.json` root.
 - Ketersediaan domain/merek "Nythra" BELUM dicek.
 - Isi folder: `referensi desain web.mp4`, `CLAUDE.md`, `web/`.
@@ -120,7 +124,7 @@ Ide dari claude-seo (MIT). Memakai mesin yang sama dengan Shield Site Check; bis
 - Izin dari user (wajib rencana, situs yang boleh/dilarang dicari, hanya dari file), prinsip fail closed.
 - **Library** + **share** dengan link publik dan sidik jari "Unedited · verified".
 - Notifikasi browser + email.
-- Login: Google + kode email 6 digit, sesi cookie HttpOnly 30 hari, "Delete all my data", "Log out everywhere".
+- Login: kode email 6 digit, sesi cookie HttpOnly 30 hari, "Delete all my data", "Log out everywhere". **Login Google tidak dipakai** (keputusan user 10 Des 2026): kodenya sudah ada dan dites tapi mati selama `GOOGLE_CLIENT_ID`/`SECRET` kosong (tombol tidak muncul). **Tamu bisa langsung mencoba tanpa login**; login hanya untuk fitur yang butuh identitas (Watchers, Library/share, kuota lebih besar, hapus data).
 - Kuota harian per user dan per IP (tamu ~5 pesan; login ~30 pesan, 5 riset, 10 upload).
 - Halaman admin: catatan biaya AI, sisa Tavily, user aktif, tombol Pause.
 - Halaman Status + bagian "Limitations".

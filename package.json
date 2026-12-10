@@ -11,7 +11,8 @@
     "build": "npm run build -w @nythra/web && npm run deploy:dry -w @nythra/api",
     "check": "tsc --noEmit -p shared && npm run check -w @nythra/api && tsc --noEmit -p web && npm run lint -w @nythra/api && npm run lint -w @nythra/web -- src",
     "db:migrate:local": "npm run db:migrate:local -w @nythra/api",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:unit": "npm run test -w @nythra/api"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

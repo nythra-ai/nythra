@@ -20,8 +20,18 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Public settings. Secrets (SESSION_SECRET, TURNSTILE_SECRET_KEY, RESEND_API_KEY,
+  // GOOGLE_CLIENT_SECRET) are set with `wrangler secret put`, locally in .dev.vars.
+  // An empty value switches the feature off (fail closed).
   "vars": {
-    "APP_VERSION": "0.1.0"
+    "APP_VERSION": "0.2.0",
+    "ENVIRONMENT": "production",
+    // Comma-separated; the first one is the public address (used for the Google redirect).
+    "APP_ORIGIN": "",
+    "TURNSTILE_SITE_KEY": "",
+    "EMAIL_FROM": "Nythra <onboarding@resend.dev>",
+    "GOOGLE_CLIENT_ID": "",
+    "EMAIL_SEND_IN_DEV": "0"
   },
   "observability": { "enabled": true }
 }

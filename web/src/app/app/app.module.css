@@ -155,3 +155,242 @@
     gap: 2px;
   }
 }
+
+/* Account and sign-in (phase 02) */
+
+.accountNav {
+  margin-top: auto;
+  min-height: 44px;
+}
+
+.accountLink {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(237, 232, 245, 0.12);
+  border-radius: 12px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  transition: border-color 0.2s ease;
+}
+
+.accountLink:hover,
+.accountLink:focus-visible {
+  border-color: rgba(237, 232, 245, 0.4);
+  outline: none;
+}
+
+.accountLabel {
+  color: var(--muted);
+}
+
+.accountEmail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardTitle {
+  font-family: var(--font-display), sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.cardText {
+  margin-bottom: 14px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.cardText strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.textLink {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.form {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.label {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.input {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(237, 232, 245, 0.2);
+  border-radius: 12px;
+  background: #0b0812;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+
+.input:focus-visible {
+  border-color: #b9a6f0;
+  outline: none;
+}
+
+.codeInput {
+  max-width: 200px;
+  font-family: var(--font-mono), monospace;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+}
+
+.turnstile {
+  min-height: 65px;
+}
+
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  cursor: pointer;
+  justify-self: start;
+  transition: opacity 0.2s ease;
+}
+
+.primaryButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.primaryButton:focus-visible {
+  outline: 2px solid #b9a6f0;
+  outline-offset: 3px;
+}
+
+.textButton {
+  justify-self: start;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.divider {
+  margin: 16px 0 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.formError {
+  margin: 4px 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #ff9a9a;
+}
+
+.sessionList {
+  display: grid;
+  list-style: none;
+}
+
+.sessionItem {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(237, 232, 245, 0.07);
+}
+
+.sessionDevice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+
+.sessionMeta {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.badge {
+  padding: 2px 8px;
+  border: 1px solid rgba(185, 166, 240, 0.5);
+  border-radius: 999px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: #b9a6f0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 0 16px;
+  border-top: 1px solid rgba(237, 232, 245, 0.07);
+}
+
+.dangerCard {
+  border-color: rgba(255, 154, 154, 0.25);
+}
+
+.dangerButton {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 154, 154, 0.6);
+  border-radius: 999px;
+  background: transparent;
+  color: #ff9a9a;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dangerButton:hover:not(:disabled),
+.dangerButton:focus-visible {
+  background: #ff9a9a;
+  color: var(--bg);
+  outline: none;
+}
+
+.dangerButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .accountNav {
+    margin-top: 0;
+    margin-left: auto;
+    min-height: 0;
+  }
+
+  .accountLink {
+    padding: 8px 12px;
+  }
+
+  .accountEmail {
+    max-width: 150px;
+  }
+}

@@ -1,15 +1,44 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { ApiError, HealthResponse } from "@nythra/shared";
-
-type AppEnv = { Bindings: Env };
+import type { AppEnv } from "./lib/app-env";
+import { readConfig } from "./lib/config";
+import type { Bindings } from "./lib/config";
+import { hmacHex } from "./lib/crypto";
+import { csrfGuard } from "./lib/guard";
+import { loadSession } from "./lib/session";
+import { account } from "./routes/account";
+import { auth } from "./routes/auth";
+import { dev } from "./routes/dev";
 
 const api = new Hono<AppEnv>().basePath("/api");
 
-// API responses are never cached and never framed.
+// API responses are never cached and never sniffed.
 api.use("*", async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");
   c.header("X-Content-Type-Options", "nosniff");
+});
+
+// Configuration, hashed client IP and the current session, for every route.
+api.use("*", async (c, next) => {
+  const config = readConfig(c.env);
+  c.set("config", config);
+  const ip = c.req.header("CF-Connecting-IP");
+  c.set("ipKey", ip && config.sessionSecret ? await hmacHex(config.sessionSecret, `ip:${ip}`) : "unknown");
+  c.set("session", null);
+  await next();
+});
+
+api.use("*", csrfGuard);
+api.use(
+  "*",
+  bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json<ApiError>({ error: "Request is too large." }, 413) }),
+);
+
+api.use("*", async (c, next) => {
+  c.set("session", await loadSession(c));
+  await next();
 });
 
 /** Live health: the database check is a real query, not a constant. */
@@ -37,6 +66,10 @@ api.get("/health", async (c) => {
   return c.json(body, database.ok ? 200 : 503);
 });
 
+api.route("/auth", auth);
+api.route("/", account);
+api.route("/dev", dev);
+
 api.notFound((c) => c.json<ApiError>({ error: "Not found" }, 404));
 
 api.onError((error, c) => {
@@ -49,4 +82,4 @@ export default {
     // Only /api/* reaches the Worker (run_worker_first); everything else is a static file.
     return api.fetch(request, env, ctx);
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Bindings>;

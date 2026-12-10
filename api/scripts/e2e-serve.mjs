@@ -1,0 +1,43 @@
+// Starts a Worker for the end-to-end tests with fixed, non-secret test settings.
+// It never reads real keys: every value below overrides .dev.vars.
+//
+//   node scripts/e2e-serve.mjs main    → :8788, Turnstile test key that always passes
+//   node scripts/e2e-serve.mjs reject  → :8789, Turnstile test key that always fails
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+
+const mode = process.argv[2] === "reject" ? "reject" : "main";
+const port = mode === "reject" ? 8789 : 8788;
+const persist = `.wrangler/e2e-${mode}`;
+const origin = `http://127.0.0.1:${port}`;
+
+const vars = {
+  ENVIRONMENT: "development",
+  APP_ORIGIN: origin,
+  // Test-only secret, used for nothing but the local e2e database.
+  SESSION_SECRET: "e2e-only-session-secret-not-used-anywhere-else-000",
+  // Cloudflare's documented Turnstile test keys.
+  TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+  TURNSTILE_SECRET_KEY:
+    mode === "reject" ? "2x0000000000000000000000000000000AA" : "1x0000000000000000000000000000000AA",
+  EMAIL_SEND_IN_DEV: "0",
+  RESEND_API_KEY: "",
+  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_SECRET: "",
+};
+
+mkdirSync("../web/out", { recursive: true });
+const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+const migrate = spawnSync(npx, ["wrangler", "d1", "migrations", "apply", "nythra", "--local", "--persist-to", persist], {
+  stdio: "inherit",
+  env: { ...process.env, CI: "1" },
+});
+if (migrate.status !== 0) process.exit(migrate.status ?? 1);
+
+const args = ["wrangler", "dev", "--port", String(port), "--inspector-port", String(port + 1000), "--persist-to", persist];
+for (const [key, value] of Object.entries(vars)) args.push("--var", `${key}:${value}`);
+const child = spawn(npx, args, { stdio: "inherit" });
+const stop = () => child.kill("SIGTERM");
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+child.on("exit", (code) => process.exit(code ?? 0));
