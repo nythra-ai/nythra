@@ -29,7 +29,7 @@ export default defineConfig({
   projects: [
     {
       name: "webgl",
-      testMatch: ["app.spec.ts", "landing.spec.ts", "auth.spec.ts", "gateway.spec.ts"],
+      testMatch: ["app.spec.ts", "landing.spec.ts", "auth.spec.ts", "gateway.spec.ts", "chat.spec.ts"],
       use: { launchOptions: { args: webglArgs } },
     },
     {

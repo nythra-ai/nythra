@@ -47,8 +47,10 @@ export async function sendEmail(db: D1Database, config: Config, email: Email, me
   const day = utcDay();
   const cap = [{ subject: "global", limit: config.limits.emailsPerDay }];
   if (!(await consumeQuota(db, "emails", cap, day)).ok) throw new EmailUnavailableError("Daily email limit reached");
+  // No answer in time counts as a refusal: the email is not counted and the caller is told.
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       Authorization: `Bearer ${config.email.resendKey}`,
       "Content-Type": "application/json",
@@ -60,13 +62,13 @@ export async function sendEmail(db: D1Database, config: Config, email: Email, me
       text: email.text,
       html: toHtml(email.text),
     }),
-  });
+  }).catch(() => null);
   const subject = meta.userId ? `user:${meta.userId}` : "system";
-  if (!response.ok) {
+  if (!response?.ok) {
     await refundQuota(db, "emails", cap, day);
     await ledgerStatement(db, { userId: meta.userId, subject, feature: meta.feature, provider: "resend", units: 0, costUsd: 0, status: "error" }).run();
     // Never log the address or the message; the status is enough to debug.
-    console.error(`Resend refused the email: ${response.status}`);
+    console.error(`Resend refused the email: ${response?.status ?? "no answer"}`);
     throw new EmailUnavailableError("Email could not be sent");
   }
   // Resend's free plan has no per-email price; the count is what is limited.

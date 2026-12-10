@@ -9,7 +9,7 @@ import {
 } from "./support/auth";
 
 // Same numbers as TEST_LIMITS in api/scripts/e2e-serve.mjs.
-const BUDGET = 0.02;
+const BUDGET = 0.05;
 const USER_MESSAGES = 4;
 
 test.describe.configure({ mode: "serial" });
@@ -75,7 +75,7 @@ test("a real AI call is recorded in the ledger with its real cost", async ({ bro
   await page.getByLabel("Prompt").fill("Reply with the single word: ready");
   await page.getByRole("button", { name: "Run AI call" }).click();
   await expect(page.getByTestId("admin-ai-result")).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByTestId("admin-ai-model")).toContainText("anthropic/claude-haiku-5.5");
+  await expect(page.getByTestId("admin-ai-model")).toContainText("anthropic/claude-sonnet-5.5");
 
   const rows = d1<{
     feature: string;
@@ -91,13 +91,13 @@ test("a real AI call is recorded in the ledger with its real cost", async ({ bro
   expect(d1<{ n: number }>("SELECT COUNT(*) AS n FROM ledger")[0]!.n).toBe(before + 1);
   const row = rows[0]!;
   expect(row).toMatchObject({ feature: "admin.test", provider: "openrouter", mode: "normal", status: "ok" });
-  expect(row.model).toContain("claude-haiku-5.5");
+  expect(row.model).toContain("claude-sonnet-5.5");
   expect(row.tokens_in).toBeGreaterThan(0);
   expect(row.tokens_out).toBeGreaterThan(0);
   expect(row.generation_id).toBeTruthy();
-  // The cost is OpenRouter's own figure: positive, and in line with Haiku's price for these tokens.
+  // The cost is OpenRouter's own figure: positive, and in line with Sonnet's price for these tokens.
   expect(row.cost_usd).toBeGreaterThan(0);
-  const listPrice = (row.tokens_in * 0.1 + row.tokens_out * 0.5) / 1_000_000;
+  const listPrice = (row.tokens_in * 2 + row.tokens_out * 10) / 1_000_000;
   expect(row.cost_usd).toBeLessThan(listPrice * 3 + 0.000001);
   // The page shows the same cost, and the day's budget moved by exactly that much.
   await expect(page.getByTestId("admin-ai-cost")).toContainText(`$${row.cost_usd.toFixed(6)}`);
@@ -155,7 +155,7 @@ test("the budget moves to a cheaper model at 80% and a free one at 100%", async 
   d1(`INSERT INTO budget_days (day, spent_usd, reserved_usd) VALUES ('${today()}', ${BUDGET * 0.85}, 0)`);
   const cheaper = await ask();
   expect(cheaper.mode).toBe("cheaper");
-  expect(cheaper.model).toContain("qwen");
+  expect(cheaper.model).toContain("claude-haiku-5.5");
   await page.goto("/app");
   await expect(page.getByTestId("banner-cheaper")).toBeVisible();
 

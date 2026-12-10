@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SystemStatus } from "./SystemStatus";
 import styles from "./app.module.css";
 
@@ -11,8 +12,13 @@ export default function AppHome() {
     <div className={styles.page}>
       <h1 className={styles.title}>Nythra is being built</h1>
       <p className={styles.lead}>
-        Workspaces will appear here as each one starts working. Until then, this page shows the live state of the
-        system behind them.
+        Chat works today. The workspaces will appear here as each one starts working; until then, this page shows the
+        live state of the system behind them.
+      </p>
+      <p className={styles.lead}>
+        <Link className={styles.primaryButton} href="/app/chat">
+          Start a conversation
+        </Link>
       </p>
       <SystemStatus />
     </div>

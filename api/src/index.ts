@@ -10,6 +10,7 @@ import { loadSession } from "./lib/session";
 import { account } from "./routes/account";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
+import { chat } from "./routes/chat";
 import { dev } from "./routes/dev";
 import { status } from "./routes/status";
 
@@ -71,6 +72,7 @@ api.get("/health", async (c) => {
 api.route("/auth", auth);
 api.route("/", account);
 api.route("/", status);
+api.route("/", chat);
 api.route("/admin", admin);
 api.route("/dev", dev);
 

@@ -230,6 +230,7 @@ auth.get("/google/callback", async (c) => {
     // trusted without a separate signature check (OpenID Connect Core 3.1.3.7).
     const response = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,

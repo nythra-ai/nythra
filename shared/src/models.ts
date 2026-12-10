@@ -14,10 +14,12 @@ export type ModelInfo = {
   noReasoning?: boolean;
 };
 
+// Owner's choice (2026-12-10): quality first. Sonnet answers by default; from 80% of the daily
+// budget Haiku takes over (still Claude), then the free model once the budget is spent.
 export const MODELS: Record<ModelRole, ModelInfo> = {
-  default: { id: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5", inputPerMillion: 0.1, outputPerMillion: 0.5 },
+  default: { id: "anthropic/claude-sonnet-5.5", label: "Claude Sonnet 5.5", inputPerMillion: 2, outputPerMillion: 10 },
   analysis: { id: "anthropic/claude-sonnet-5.5", label: "Claude Sonnet 5.5", inputPerMillion: 2, outputPerMillion: 10 },
-  cheaper: { id: "qwen/qwen3.7-flash", label: "Qwen 3.7 Flash", inputPerMillion: 0.03, outputPerMillion: 0.13 },
+  cheaper: { id: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5", inputPerMillion: 0.1, outputPerMillion: 0.5 },
   // Pinned (owner's choice, 2026-12-10) instead of the openrouter/free router, which picked models as small
   // as 1.7B. Tested: correct short answers in about 2 s with reasoning switched off.
   free: {

@@ -77,7 +77,8 @@ export async function admit(c: Context<AppEnv>, requester: Requester, kind: Quot
 export type AiRequest = {
   feature: string;
   role: Exclude<ModelRole, "cheaper" | "free">;
-  messages: ChatMessage[];
+  /** The prompt, or a function that builds it for the mode the budget picks (e.g. to mention low-power). */
+  messages: ChatMessage[] | ((mode: BudgetMode) => ChatMessage[]);
   maxTokens: number;
   /** Quota to take one unit from; null for calls that are not the person's (none yet). */
   quota: QuotaKind | null;
@@ -120,7 +121,8 @@ export async function startAi(c: Context<AppEnv>, request: AiRequest): Promise<A
   try {
     const row = await readBudget(c.env.DB, day);
     const mode = budgetMode(row.spent_usd, row.reserved_usd, budget, config.limits.aiCheaperModelAt);
-    const inputTokens = request.messages.reduce((sum, message) => sum + estimateTokens(message.content), 0);
+    const build = typeof request.messages === "function" ? request.messages : () => request.messages as ChatMessage[];
+    const inputTokens = build("normal").reduce((sum, message) => sum + estimateTokens(message.content), 0);
 
     // Reserve the estimate for the best model that still fits; the free model always fits.
     let model = MODELS.free;
@@ -140,7 +142,7 @@ export async function startAi(c: Context<AppEnv>, request: AiRequest): Promise<A
       started = await startChat({
         apiKey: config.openRouterKey,
         model: model.id,
-        messages: request.messages,
+        messages: build(effectiveMode),
         maxTokens: request.maxTokens,
         noReasoning: model.noReasoning,
         signal: request.signal,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LIMITS, MODELS } from "@nythra/shared";
 import { budgetMode, estimateCostUsd, modelLadder, readBudget, reserveBudget, settleBudget } from "../src/lib/budget";
 import { mergeLimits } from "../src/lib/config";
-import { parseStream } from "../src/lib/openrouter";
+import { OpenRouterError, parseStream, startChat } from "../src/lib/openrouter";
 import { consumeQuota, quotaChecks, refundQuota } from "../src/lib/quota";
 import { cacheKey, creditsFor, normalizeSearch } from "../src/lib/tavily";
 import { nextUtcMidnight, shiftDay, utcDay, utcMonth } from "../src/lib/time";
@@ -27,7 +27,10 @@ describe("budget mode", () => {
 
   it("estimates cost from per-million prices", () => {
     expect(estimateCostUsd(MODELS.default, 1_000_000, 0)).toBeCloseTo(MODELS.default.inputPerMillion);
-    expect(estimateCostUsd(MODELS.default, 1000, 200)).toBeCloseTo((1000 * 0.1 + 200 * 0.5) / 1_000_000);
+    expect(estimateCostUsd(MODELS.default, 1000, 200)).toBeCloseTo(
+      (1000 * MODELS.default.inputPerMillion + 200 * MODELS.default.outputPerMillion) / 1_000_000,
+      8,
+    );
     expect(estimateCostUsd(MODELS.free, 1000, 1000)).toBe(0);
   });
 
@@ -179,5 +182,44 @@ describe("OpenRouter stream parsing", () => {
       }
     };
     await expect(run()).rejects.toThrow("Provider disconnected");
+  });
+});
+
+describe("stalled streams", () => {
+  /** A provider that starts answering, then goes silent; it stops only when the request is aborted. */
+  const stallingFetch: typeof fetch = async (_input, init) => {
+    const signal = init?.signal as AbortSignal;
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n'));
+        signal.addEventListener("abort", () => controller.error(signal.reason), { once: true });
+      },
+    });
+    return new Response(body, { status: 200, headers: { "X-Generation-Id": "gen-test" } });
+  };
+
+  it("gives up on a silent stream after the idle timeout, keeping what arrived", async () => {
+    const started = Date.now();
+    const call = await startChat({
+      apiKey: "test",
+      model: MODELS.default.id,
+      messages: [{ role: "user", content: "hi" }],
+      maxTokens: 10,
+      idleTimeoutMs: 150,
+      fetcher: stallingFetch,
+    });
+    expect(call.generationId).toBe("gen-test");
+    let text = "";
+    let failure: unknown = null;
+    try {
+      for await (const event of call.events) if (event.type === "text") text += event.text;
+    } catch (error) {
+      failure = error;
+    }
+    expect(text).toBe("Hel");
+    expect(failure).toBeInstanceOf(OpenRouterError);
+    expect((failure as OpenRouterError).message).toBe("The model stopped responding");
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 });

@@ -38,8 +38,8 @@ const vars = {
   OPENROUTER_API_KEY: providerKey("OPENROUTER_API_KEY"),
   TAVILY_API_KEY: providerKey("TAVILY_API_KEY"),
   ADMIN_EMAILS: "admin-e2e@example.test",
-  // Tiny numbers so tests cannot spend real money: 2 cents a day, 4 messages per person.
-  TEST_LIMITS: JSON.stringify({ aiBudgetUsdPerDay: 0.02, user: { messagesPerDay: 4 } }),
+  // Tiny numbers so tests cannot spend real money: 5 cents a day, 4 messages per person.
+  TEST_LIMITS: JSON.stringify({ aiBudgetUsdPerDay: 0.05, user: { messagesPerDay: 4 } }),
 };
 
 mkdirSync("../web/out", { recursive: true });

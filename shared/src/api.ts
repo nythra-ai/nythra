@@ -109,3 +109,82 @@ export type AdminTestSearchResponse = {
   credits: number;
   results: { title: string; url: string }[];
 };
+
+/* Chat (phase 04) */
+
+/** Material a workspace hands to the chat, e.g. a finding for "Ask Nythra how to fix this". */
+export type ChatContext = {
+  title: string;
+  items: { label: string; body: string }[];
+};
+
+export const CHAT_LIMITS = {
+  /** Longest message a person can send, in characters. */
+  messageChars: 8000,
+  /** Largest attached context, in characters (all items together). */
+  contextChars: 12000,
+  /** All history a guest may send, in characters. */
+  guestHistoryChars: 60000,
+  /** Messages of history sent to the model (older ones are left out). */
+  historyMessages: 24,
+  /** Longest answer, in tokens. */
+  answerTokens: 1200,
+  /** Longest conversation title. */
+  titleChars: 80,
+} as const;
+
+/** A guest's conversation lives only in their browser tab, so they send it along. */
+export type GuestTurn = { role: "user" | "assistant"; content: string; context?: ChatContext | null };
+
+export type ChatRequest = {
+  /** Signed-in: continue this conversation (omit to start a new one). */
+  conversationId?: string;
+  /** The new message. Omit when regenerating. */
+  message?: string;
+  /** Signed-in: answer this user message again, as a new version. */
+  regenerateOf?: string;
+  /** Guests: the conversation so far, oldest first. Guests regenerate by resending it without the last answer. */
+  history?: GuestTurn[];
+  workspace?: string | null;
+  context?: ChatContext | null;
+};
+
+export type ChatStreamEvent =
+  | {
+      type: "start";
+      conversationId: string | null;
+      userMessageId: string | null;
+      assistantMessageId: string | null;
+      model: string;
+      modelLabel: string;
+      mode: "normal" | "cheaper" | "low-power";
+    }
+  | { type: "delta"; text: string }
+  | {
+      type: "done";
+      status: "complete" | "stopped" | "error";
+      model: string;
+      modelLabel: string;
+      mode: "normal" | "cheaper" | "low-power";
+    }
+  | { type: "error"; message: string };
+
+export type ConversationSummary = { id: string; title: string; workspace: string | null; updatedAt: string };
+export type ConversationsResponse = { conversations: ConversationSummary[] };
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  /** Assistant messages: the user message they answer (several versions share one). */
+  replyTo: string | null;
+  model: string | null;
+  modelLabel: string | null;
+  mode: "normal" | "cheaper" | "low-power" | null;
+  status: "complete" | "streaming" | "stopped" | "error";
+  context: ChatContext | null;
+  workspace: string | null;
+  createdAt: string;
+};
+
+export type ConversationResponse = { conversation: ConversationSummary; messages: ChatMessage[] };

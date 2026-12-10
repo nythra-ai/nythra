@@ -15,6 +15,8 @@ export async function verifyTurnstile(secretKey: string, token: unknown, ip: str
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      // No answer in time is a "no", like any other failure.
+      signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) return false;
     const result = (await response.json()) as { success?: unknown };

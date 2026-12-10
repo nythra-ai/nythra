@@ -26,11 +26,16 @@ export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
 }
 
 /** POST JSON to the same-origin API (the API only accepts JSON for changes). */
-export async function apiPost<T>(path: string, body: unknown = {}): Promise<ApiResult<T>> {
+export function apiPost<T>(path: string, body: unknown = {}): Promise<ApiResult<T>> {
+  return apiSend<T>("POST", path, body);
+}
+
+/** Any change (POST, PATCH, DELETE), always as JSON. */
+export async function apiSend<T>(method: "POST" | "PATCH" | "DELETE", path: string, body: unknown = {}): Promise<ApiResult<T>> {
   try {
     return await parse<T>(
       await fetch(`/api${path}`, {
-        method: "POST",
+        method,
         cache: "no-store",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },

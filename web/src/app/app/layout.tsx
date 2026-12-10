@@ -20,6 +20,11 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <NythraMark id="app-mark" className={styles.brandMark} />
           <span>Nythra</span>
         </Link>
+        <nav className={styles.nav} aria-label="App">
+          <Link href="/app/chat" className={styles.navLink} data-testid="nav-chat">
+            Chat
+          </Link>
+        </nav>
         {/* Workspaces are listed here once each one works end to end. */}
         <QuotaMeter />
         <AccountNav />

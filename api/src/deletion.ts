@@ -16,6 +16,11 @@ type Step = { table: string; statement: (db: D1Database, who: DeletionSubject) =
 
 /** Tables with rows that belong to a person, deleted in this order (users last). */
 export const USER_DATA_STEPS: Step[] = [
+  { table: "messages", statement: (db, who) => db.prepare("DELETE FROM messages WHERE user_id = ?1").bind(who.userId) },
+  {
+    table: "conversations",
+    statement: (db, who) => db.prepare("DELETE FROM conversations WHERE user_id = ?1").bind(who.userId),
+  },
   { table: "sessions", statement: (db, who) => db.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(who.userId) },
   {
     table: "audit_log",

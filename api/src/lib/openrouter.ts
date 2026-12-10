@@ -40,6 +40,8 @@ export type ChatRequest = {
   startTimeoutMs?: number;
   /** Longest whole call, in ms. */
   totalTimeoutMs?: number;
+  /** Longest silence once the answer has started, in ms (OpenRouter sends keep-alive comments meanwhile). */
+  idleTimeoutMs?: number;
   fetcher?: typeof fetch;
 };
 
@@ -187,11 +189,30 @@ export async function startChat(request: ChatRequest): Promise<StartedChat> {
     }
 
     const generationId = response.headers.get("X-Generation-Id");
-    const body = response.body;
+    // A stream that goes silent is given up on, instead of leaving the person waiting for the total timeout.
+    const idleMs = request.idleTimeoutMs ?? 45_000;
+    let idle: ReturnType<typeof setTimeout> | null = null;
+    const disarm = () => {
+      if (idle !== null) clearTimeout(idle);
+    };
+    const arm = () => {
+      disarm();
+      idle = setTimeout(() => controller.abort(new OpenRouterError(504, "The model stopped responding", false)), idleMs);
+    };
+    arm();
+    const body = response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, stream) {
+          arm();
+          stream.enqueue(chunk);
+        },
+      }),
+    );
     const events = (async function* () {
       try {
         yield* parseStream(body);
       } finally {
+        disarm();
         signal.removeEventListener("abort", onAbort);
       }
     })();
@@ -213,6 +234,7 @@ export async function fetchGenerationCost(
     try {
       const response = await fetcher(`https://openrouter.ai/api/v1/generation?id=${encodeURIComponent(generationId)}`, {
         headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) continue;
       const { data } = (await response.json()) as {

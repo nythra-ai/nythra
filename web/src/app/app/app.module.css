@@ -528,3 +528,29 @@
     margin-left: auto;
   }
 }
+
+/* App navigation (phase 04) */
+
+.nav {
+  display: grid;
+  gap: 4px;
+}
+
+.navLink {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+}
+
+.navLink:hover,
+.navLink:focus-visible {
+  background: rgba(237, 232, 245, 0.07);
+  outline: none;
+}
+
+@media (max-width: 760px) {
+  .nav {
+    order: 2;
+  }
+}
