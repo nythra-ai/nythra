@@ -1,0 +1,24 @@
+{
+  "name": "nythra",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "web",
+    "api"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n web,api -c magenta,cyan \"npm run dev -w @nythra/web -- --port 3210\" \"npm run dev:local -w @nythra/api\"",
+    "build": "npm run build -w @nythra/web && npm run deploy:dry -w @nythra/api",
+    "check": "tsc --noEmit -p shared && npm run check -w @nythra/api && tsc --noEmit -p web && npm run lint -w @nythra/api && npm run lint -w @nythra/web -- src",
+    "db:migrate:local": "npm run db:migrate:local -w @nythra/api",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "concurrently": "10.1.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261208.1": true
+  }
+}

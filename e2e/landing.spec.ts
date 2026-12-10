@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+
+const progress = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => window.scrollY / window.innerHeight);
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+});
+
+test("the 3D scene runs without errors", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  await expect(page.locator("html")).toHaveAttribute("data-scene", "on");
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await page.waitForTimeout(2000);
+  expect(errors).toEqual([]);
+});
+
+test("the workspace menu turns the carousel to the chosen card", async ({ page }) => {
+  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 3.0));
+  const current = page.locator('nav[aria-label="Workspaces"] [aria-current="true"]');
+  await expect(current).toHaveText(/Research Desk/);
+  await page.getByRole("button", { name: "Shield" }).click();
+  await expect(current).toHaveText(/Shield/, { timeout: 8000 });
+});
+
+test("EARLY ACCESS leads to the closing, and Back to the top returns", async ({ page }) => {
+  await page.waitForTimeout(1500);
+  await page.getByRole("link", { name: "EARLY ACCESS" }).click();
+  await expect(page.getByRole("heading", { name: "Nythra is still being built" })).toBeInViewport({ timeout: 8000 });
+  expect(await progress(page)).toBeGreaterThan(12);
+
+  await page.getByRole("button", { name: "Back to the top" }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 8000 }).toBe(0);
+});

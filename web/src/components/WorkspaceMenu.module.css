@@ -1,0 +1,100 @@
+/* Sticks beside the carousel for as long as its section is on screen. */
+.menu {
+  position: sticky;
+  top: 56vh;
+  z-index: 5;
+  width: max-content;
+  margin-left: clamp(20px, 4vw, 64px);
+  font-family: var(--font-mono), monospace;
+  /* Hidden until the script fades it in with the carousel (see WorkspaceMenu). */
+  opacity: 0;
+  visibility: hidden;
+}
+
+.heading {
+  margin-bottom: 14px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.list {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.arrow {
+  opacity: 0.55;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.item:hover,
+.item:focus-visible {
+  color: var(--ink);
+  outline: none;
+  background: rgba(237, 232, 245, 0.08);
+}
+
+.item[aria-current="true"] {
+  color: var(--ink);
+}
+
+.item[aria-current="true"] .arrow {
+  opacity: 1;
+  color: var(--lavender);
+  transform: translateX(3px);
+}
+
+@media (max-width: 760px) {
+  .menu {
+    top: calc(100svh - 168px);
+    width: auto;
+    margin: 0 14px;
+    padding: 12px 12px 10px;
+    border: 1px solid rgba(237, 232, 245, 0.14);
+    border-radius: 18px;
+    background: rgba(7, 5, 12, 0.55);
+    backdrop-filter: blur(12px);
+  }
+
+  .heading {
+    margin-bottom: 8px;
+    font-size: 11px;
+  }
+
+  .list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .item {
+    gap: 6px;
+    padding: 0 6px 0 4px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    min-height: 32px;
+  }
+}
+
+/* The menu turns the 3D carousel, so it has no job in the plain layout. */
+:global(html:not([data-scene="on"])) .menu {
+  display: none;
+}

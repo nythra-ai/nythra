@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development. Never commit real values.
+# Nothing is needed yet; later phases add their keys here:
+# SESSION_SECRET=
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# RESEND_API_KEY=
+# TURNSTILE_SECRET_KEY=
+# OPENROUTER_API_KEY=
+# TAVILY_API_KEY=

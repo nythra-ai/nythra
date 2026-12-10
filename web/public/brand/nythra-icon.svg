@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="ink" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cdc5de"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" rx="44" fill="#0b0812"/>
+  <g transform="translate(35.2 20.2) scale(0.81)">
+    <path fill-rule="evenodd" fill="url(#ink)" d="M80 6 C84 18 102.6 49.3 125.6 68.6 A71 71 0 1 1 34.4 68.6 C57.4 49.3 76 18 80 6 Z M102 121 A22 22 0 1 0 58 121 A22 22 0 1 0 102 121 Z"/>
+  </g>
+</svg>

@@ -1,0 +1,57 @@
+:root {
+  --bg: #07050c;
+  --ink: #ede8f5;
+  --muted: #a79fb8;
+  --lavender: #b9a6f0;
+  --gold: #e2b65c;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Thin scrollbar, as in the reference. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(237, 232, 245, 0.35) transparent;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/*
+ * Plain layout, used when the 3D scene can't run (no WebGL or no JavaScript):
+ * the words the scene would draw are shown as ordinary text.
+ */
+html:not([data-scene="on"]) .landing .sr-only {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}

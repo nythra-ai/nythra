@@ -1,0 +1,56 @@
+import {
+  CLOSING_LINE,
+  CLOSING_TITLE,
+  HERO_BODY,
+  LAB_LINE,
+  LIMITS,
+  PRIVACY_POINTS,
+  STEPS,
+  STEPS_TITLE,
+  WORKSPACES,
+} from "@/components/scene/stage";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+
+/** A plain summary of the site for language models (llmstxt.org), built from the page copy. */
+export function GET() {
+  const lines = [
+    `# ${SITE_NAME}`,
+    "",
+    `> ${SITE_DESCRIPTION}`,
+    "",
+    ...HERO_BODY,
+    "",
+    "## Workspaces",
+    "",
+    ...WORKSPACES.map((ws) => `- ${ws.name}: ${ws.line}`),
+    "",
+    `## ${STEPS_TITLE}`,
+    "",
+    ...STEPS.map((step, i) => `${i + 1}. ${step}`),
+    "",
+    "## Privacy",
+    "",
+    LAB_LINE,
+    "",
+    ...PRIVACY_POINTS.map((point) => `- ${point}`),
+    "",
+    "## Status",
+    "",
+    `${CLOSING_TITLE}. ${CLOSING_LINE}`,
+    "",
+    "What Nythra can't do yet:",
+    "",
+    ...LIMITS.map((limit) => `- ${limit}`),
+    "",
+    "## Links",
+    "",
+    `- [Home](${SITE_URL}/)`,
+    "",
+  ];
+  return new Response(lines.join("\n"), {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+
+// Generated once at build time (the site is a static export).
+export const dynamic = "force-static";

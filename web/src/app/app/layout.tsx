@@ -1,0 +1,26 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { NythraMark } from "@/components/NythraMark";
+import styles from "./app.module.css";
+
+export const metadata: Metadata = {
+  title: "Nythra",
+  alternates: { canonical: "/app" },
+  // The app is for signed-in work, not for search results.
+  robots: { index: false, follow: false },
+};
+
+export default function AppLayout({ children }: LayoutProps<"/app">) {
+  return (
+    <div className={styles.shell}>
+      <aside className={styles.sidebar}>
+        <Link href="/" className={styles.brand}>
+          <NythraMark id="app-mark" className={styles.brandMark} />
+          <span>Nythra</span>
+        </Link>
+        {/* Workspaces are listed here once each one works end to end. */}
+      </aside>
+      <main className={styles.main}>{children}</main>
+    </div>
+  );
+}
