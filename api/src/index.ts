@@ -16,8 +16,11 @@ import { status } from "./routes/status";
 import { files } from "./routes/files";
 import { tasks } from "./routes/tasks";
 import { cleanUp } from "./tasks/cleanup";
+import { dispatchDue } from "./watchers/workflow";
+import { watchers } from "./routes/watchers";
 
 export { TaskWorkflow } from "./tasks/workflow";
+export { WatchWorkflow } from "./watchers/workflow";
 
 const api = new Hono<AppEnv>().basePath("/api");
 
@@ -86,6 +89,7 @@ api.route("/", status);
 api.route("/", chat);
 api.route("/", tasks);
 api.route("/", files);
+api.route("/", watchers);
 api.route("/admin", admin);
 api.route("/dev", dev);
 
@@ -102,7 +106,10 @@ export default {
     return api.fetch(request, env, ctx);
   },
   /** Daily housekeeping (cron in wrangler.jsonc). */
-  async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(cleanUp(env));
+  async scheduled(controller, env, ctx) {
+    // Every 15 minutes: watcher checks that are due. Daily (or when triggered by hand): housekeeping too.
+    const { limits } = readConfig(env);
+    ctx.waitUntil(dispatchDue(env, limits.watchers.perDispatch));
+    if (controller.cron !== "*/15 * * * *") ctx.waitUntil(cleanUp(env));
   },
 } satisfies ExportedHandler<Bindings>;

@@ -172,7 +172,7 @@ export const WORKSPACES: Workspace[] = [
   },
   {
     name: "Watchers",
-    line: "Agents on a schedule that will watch pages, news and competitors, then email you what changed.",
+    line: "Agents on a schedule that watch pages, news and competitors, then email you what changed.",
     palette: [[0.01, 0.02, 0.1], [0.08, 0.12, 0.45], [0.6, 0.16, 0.34]],
     pattern: 2,
   },

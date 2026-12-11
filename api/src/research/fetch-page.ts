@@ -18,6 +18,10 @@ export type FetchOptions = {
   permissions: TaskPermissions;
   /** Development only: hosts (host:port) that may be fetched although they are not public, for tests. */
   testHosts: string[];
+  /** Only text inside elements matching this CSS selector (Watchers: one part of a page). */
+  selector?: string;
+  /** Fewest characters of readable text for the page to count (research wants real articles; a watched page may be short). */
+  minChars?: number;
   now?: () => number;
 };
 
@@ -126,8 +130,18 @@ const HIDDEN_STYLE = /(display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\
 const HIDDEN_CLASS = /(^|\s)(sr-only|visually-hidden|screen-reader-text)(\s|$)/i;
 
 /** Extracts readable text, hidden text, title and publication date from HTML (HTMLRewriter, streaming). */
-async function extract(response: Response): Promise<{ text: string; hidden: string[]; title: string; publishedAt: string | null }> {
-  const stack: { skip: boolean; hidden: boolean; main: boolean }[] = [];
+/** A CSS selector Nythra accepts: simple characters only, short. */
+export function safeSelector(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const selector = value.trim();
+  return selector && selector.length <= 120 && /^[a-zA-Z0-9\s#.\-_:>*[\]="'()^$~|,]+$/.test(selector) ? selector : null;
+}
+
+async function extract(response: Response, selector?: string): Promise<{ text: string; hidden: string[]; title: string; publishedAt: string | null }> {
+  const stack: { skip: boolean; hidden: boolean; main: boolean; selected: boolean }[] = [];
+  // Set by the selector handler (registered first) for the element the "*" handler sees next.
+  let matchedSelector = false;
+  let selectedText = "";
   let visible = "";
   let mainText = "";
   let hiddenText = "";
@@ -135,10 +149,18 @@ async function extract(response: Response): Promise<{ text: string; hidden: stri
   let title = "";
   let inTitle = false;
   let publishedAt: string | null = null;
-  const top = () => stack[stack.length - 1] ?? { skip: false, hidden: false, main: false };
+  const top = () => stack[stack.length - 1] ?? { skip: false, hidden: false, main: false, selected: false };
 
   // One end-tag handler per element is all HTMLRewriter keeps, so <title> is handled in the "*" handler too.
-  const rewriter = new HTMLRewriter()
+  let rewriter = new HTMLRewriter();
+  if (selector) {
+    rewriter = rewriter.on(selector, {
+      element() {
+        matchedSelector = true;
+      },
+    });
+  }
+  rewriter = rewriter
     .on('meta[property="article:published_time"], meta[name="date"], meta[name="pubdate"], meta[itemprop="datePublished"], meta[name="dc.date"]', {
       element(element) {
         publishedAt ??= element.getAttribute("content");
@@ -160,6 +182,8 @@ async function extract(response: Response): Promise<{ text: string; hidden: stri
             if (parent.main) mainText += "\n";
           }
         }
+        const selectedHere = matchedSelector;
+        matchedSelector = false;
         if (VOID.has(tag)) return;
         const isTitle = tag === "title" && !title;
         if (isTitle) inTitle = true;
@@ -171,6 +195,7 @@ async function extract(response: Response): Promise<{ text: string; hidden: stri
           skip: parent.skip || SKIP.has(tag) || furniture,
           hidden: !parent.skip && (parent.hidden || isHidden),
           main: parent.main || tag === "main" || tag === "article",
+          selected: parent.selected || selectedHere,
         };
         stack.push(frame);
         try {
@@ -203,6 +228,7 @@ async function extract(response: Response): Promise<{ text: string; hidden: stri
         }
         visible += chunk.text;
         if (frame.main) mainText += chunk.text;
+        if (frame.selected) selectedText += chunk.text;
       },
     });
 
@@ -223,7 +249,7 @@ async function extract(response: Response): Promise<{ text: string; hidden: stri
       .trim();
   const main = decode(mainText);
   return {
-    text: main.length >= 500 ? main : decode(visible),
+    text: selector ? decode(selectedText) : main.length >= 500 ? main : decode(visible),
     hidden: hidden.map(decode).filter(Boolean),
     title: decode(title).slice(0, 300),
     publishedAt,
@@ -303,12 +329,15 @@ export async function readPage(raw: string, options: FetchOptions): Promise<Page
     try {
       page = type.includes("text/plain")
         ? { text: fetchedPage.body, hidden: [], title: target.url, publishedAt: null }
-        : await withDeadline(() => extract(new Response(fetchedPage.body, { headers: { "Content-Type": "text/html" } })), 5000);
+        : await withDeadline(() => extract(new Response(fetchedPage.body, { headers: { "Content-Type": "text/html" } }), options.selector), 5000);
     } catch {
       return { ok: false, url: raw, reason: "The page could not be read.", fetched };
     }
     const shielded = shieldText(page.text, page.hidden);
-    if (shielded.text.length < 200) {
+    if (options.selector && !shielded.text.trim()) {
+      return { ok: false, url: raw, reason: `Nothing on the page matches “${options.selector}”.`, fetched };
+    }
+    if (!options.selector && shielded.text.length < (options.minChars ?? 200)) {
       return { ok: false, url: raw, reason: "The page has too little readable text (it may need JavaScript).", fetched };
     }
     return {

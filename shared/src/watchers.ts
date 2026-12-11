@@ -1,0 +1,56 @@
+/** Watchers (phase 08): scheduled checks of pages, news and competitors. Shared by the API and the web app. */
+
+export type WatcherKind = "page" | "news" | "competitors";
+export type WatcherSchedule = "daily" | "weekly";
+export type WatcherStatus = "active" | "paused" | "failing";
+
+export const WATCHER_KIND_LABELS: Record<WatcherKind, string> = {
+  page: "A page",
+  news: "News on a topic",
+  competitors: "Competitors' pages",
+};
+
+export type WatcherConfig = { urls: string[]; selector: string | null } | { topic: string };
+
+export type WatcherSummary = {
+  id: string;
+  name: string;
+  kind: WatcherKind;
+  schedule: WatcherSchedule;
+  status: WatcherStatus;
+  config: WatcherConfig;
+  emailUpdates: boolean;
+  lastRunAt: string | null;
+  nextRunAt: string;
+  /** What the last check found, in words. */
+  lastResult: string | null;
+  failures: number;
+  createdAt: string;
+};
+
+export type WatcherTargetChange = { target: string; added: string[]; removed: string[] };
+
+export type WatcherEvent = {
+  id: string;
+  watcherId: string;
+  watcherName: string;
+  kind: "change" | "paused" | "failed";
+  title: string;
+  summary: string | null;
+  details: { changes: WatcherTargetChange[]; articles: { url: string; title: string }[]; sources: string[]; reason?: string };
+  createdAt: string;
+  readAt: string | null;
+};
+
+export type WatchersResponse = { watchers: WatcherSummary[]; limit: number };
+export type WatcherResponse = { watcher: WatcherSummary; events: WatcherEvent[] };
+export type InboxResponse = { events: WatcherEvent[]; unread: number };
+
+export type CreateWatcherRequest = {
+  kind: WatcherKind;
+  name?: string;
+  urls?: string[];
+  selector?: string;
+  topic?: string;
+  schedule: WatcherSchedule;
+};

@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("health endpoint reports a live database", async ({ request }) => {
@@ -8,7 +10,9 @@ test("health endpoint reports a live database", async ({ request }) => {
   const body = await response.json();
   expect(body.ok).toBe(true);
   expect(body.database.ok).toBe(true);
-  expect(body.database.migrations).toEqual(["0001_init.sql", "0002_auth.sql", "0003_gateway.sql", "0004_chat.sql", "0005_tasks.sql", "0006_research.sql"]);
+  // Every migration in api/migrations has been applied, in order.
+  const files = readdirSync(path.join(__dirname, "../api/migrations")).filter((name) => name.endsWith(".sql")).sort();
+  expect(body.database.migrations).toEqual(files);
   // The time comes from the server at request time, not from a constant.
   expect(Math.abs(Date.parse(body.time) - Date.now())).toBeLessThan(60_000);
 });

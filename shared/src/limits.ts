@@ -34,6 +34,18 @@ export const LIMITS = {
     tasksPerDay: 20,
     activeTasks: 3,
   },
+  watchers: {
+    /** Pages one watcher may follow (a competitor watcher follows several). */
+    maxUrls: 5,
+    /** Failed checks in a row before a watcher pauses itself and tells its owner. */
+    failuresBeforePause: 3,
+    /** Watchers started per cron run (the cron runs every 15 minutes). */
+    perDispatch: 5,
+    /** "Check now" at most this often per watcher, in minutes. */
+    checkNowMinutes: 10,
+    /** A check put off (Pause, budget spent) is tried again after this many minutes. */
+    retryAfterMinutes: 60,
+  },
   tasks: {
     /** Most steps one task may have. */
     maxSteps: 20,

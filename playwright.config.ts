@@ -29,7 +29,7 @@ export default defineConfig({
   projects: [
     {
       name: "webgl",
-      testMatch: ["app.spec.ts", "landing.spec.ts", "auth.spec.ts", "gateway.spec.ts", "chat.spec.ts", "tasks.spec.ts", "research.spec.ts", "files.spec.ts"],
+      testMatch: ["app.spec.ts", "landing.spec.ts", "auth.spec.ts", "gateway.spec.ts", "chat.spec.ts", "tasks.spec.ts", "research.spec.ts", "files.spec.ts", "watchers.spec.ts"],
       use: { launchOptions: { args: webglArgs } },
     },
     {
@@ -50,6 +50,13 @@ export default defineConfig({
       url: `${BASE_URL}/api/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,
+    },
+    {
+      // A small website the tests control (Watchers): changeable pages and a robots.txt that forbids /private/.
+      command: "node e2e/support/test-site.mjs",
+      url: "http://127.0.0.1:8790/__health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
     },
     {
       command: "npm run e2e:serve:reject -w @nythra/api",

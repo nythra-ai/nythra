@@ -5,7 +5,7 @@
 
 export type TaskStatus = "proposed" | "waiting" | "running" | "done" | "failed" | "cancelled";
 export type TaskStepStatus = "pending" | "running" | "done" | "failed" | "blocked" | "cancelled";
-export type TaskKind = "summarize-conversation" | "research";
+export type TaskKind = "summarize-conversation" | "research" | "watcher";
 
 /** What a step reads. Permissions are checked against these before the step runs. */
 export type TaskResource =
@@ -33,7 +33,10 @@ export type TaskStepAction =
   | "read-sources"
   | "select-passages"
   | "write-report"
-  | "fact-check";
+  | "fact-check"
+  | "watch-snapshot"
+  | "watch-news"
+  | "watch-activate";
 
 /** One line of a step's work trail: what was searched, read, turned down or flagged. */
 export type TrailEntry =
@@ -97,6 +100,8 @@ export type TaskEstimate = {
   pages?: number;
   /** Research: what making the plan itself cost (already spent). */
   planCostUsd?: number;
+  /** Watchers: the most one later check can cost (AI only runs when something changed). */
+  perCheckUsd?: number;
 };
 
 export type TaskStep = PlanStep & {
@@ -153,6 +158,8 @@ export type CreateTaskRequest = {
   kind: TaskKind;
   /** Research: the question. */
   question?: string;
+  /** Watchers: what to watch. */
+  watcher?: import("./watchers").CreateWatcherRequest;
   /** Signed in: a stored conversation. */
   conversationId?: string;
   /** Guests: the conversation from their tab. */

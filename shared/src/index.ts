@@ -68,3 +68,19 @@ export type {
 } from "./api";
 export { keyWords, normalize, numbersIn, paragraphs, selectPassages, tokenSpans, tokens } from "./text";
 export type { Passage, SourceText, TokenSpan } from "./text";
+export { diffLines } from "./diff";
+export type { LineChange } from "./diff";
+export { WATCHER_KIND_LABELS } from "./watchers";
+export type {
+  CreateWatcherRequest,
+  InboxResponse,
+  WatcherConfig,
+  WatcherEvent,
+  WatcherKind,
+  WatcherResponse,
+  WatcherSchedule,
+  WatcherStatus,
+  WatcherSummary,
+  WatcherTargetChange,
+  WatchersResponse,
+} from "./watchers";

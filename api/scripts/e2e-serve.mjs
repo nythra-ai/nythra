@@ -41,7 +41,7 @@ const vars = {
   // Small numbers so tests cannot spend much: 15 cents a day (one research report fits), 4 messages per person.
   TEST_LIMITS: JSON.stringify({ aiBudgetUsdPerDay: 0.15, user: { messagesPerDay: 4 } }),
   // Research tests read the Worker's own test pages (/api/dev/fixtures/…), which are not public.
-  TEST_FETCH_HOSTS: origin.replace(/^http:\/\//, ""),
+  TEST_FETCH_HOSTS: `${origin.replace(/^http:\/\//, "")},127.0.0.1:8790`,
 };
 
 mkdirSync("../web/out", { recursive: true });

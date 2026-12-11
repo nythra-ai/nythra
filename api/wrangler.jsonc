@@ -34,8 +34,13 @@
     "EMAIL_SEND_IN_DEV": "0"
   },
   // Background tasks (phase 05): one Workflow instance per task run.
-  "workflows": [{ "name": "nythra-tasks", "binding": "TASKS", "class_name": "TaskWorkflow" }],
-  // Daily housekeeping: old guest tasks, expired rate-limit counters.
-  "triggers": { "crons": ["17 3 * * *"] },
+  // Watchers (phase 08): one instance per scheduled check.
+  "workflows": [
+    { "name": "nythra-tasks", "binding": "TASKS", "class_name": "TaskWorkflow" },
+    { "name": "nythra-watch", "binding": "WATCH", "class_name": "WatchWorkflow" }
+  ],
+  // Every 15 minutes: start the watcher checks that are due. Daily: housekeeping (old guest tasks,
+  // expired rate-limit counters). The free plan allows 5 cron triggers per account.
+  "triggers": { "crons": ["*/15 * * * *", "17 3 * * *"] },
   "observability": { "enabled": true }
 }

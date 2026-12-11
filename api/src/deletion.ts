@@ -16,6 +16,14 @@ type Step = { table: string; statement: (db: D1Database, who: DeletionSubject) =
 
 /** Tables with rows that belong to a person, deleted in this order (users last). */
 export const USER_DATA_STEPS: Step[] = [
+  {
+    table: "watcher_snapshots",
+    statement: (db, who) =>
+      db.prepare("DELETE FROM watcher_snapshots WHERE watcher_id IN (SELECT id FROM watchers WHERE user_id = ?1)").bind(who.userId),
+  },
+  { table: "watcher_events", statement: (db, who) => db.prepare("DELETE FROM watcher_events WHERE user_id = ?1").bind(who.userId) },
+  // A check in progress finds its watcher gone and stops.
+  { table: "watchers", statement: (db, who) => db.prepare("DELETE FROM watchers WHERE user_id = ?1").bind(who.userId) },
   // Running tasks see their rows gone at the next step (or within seconds, mid AI call) and stop.
   {
     table: "task_steps",

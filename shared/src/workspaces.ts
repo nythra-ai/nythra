@@ -8,7 +8,7 @@ export type WorkspaceId = (typeof WORKSPACE_IDS)[number];
 export const WORKSPACE_INFO: Record<WorkspaceId, { name: string; live: boolean }> = {
   research: { name: "Research Desk", live: true },
   files: { name: "File Lab", live: true },
-  watchers: { name: "Watchers", live: false },
+  watchers: { name: "Watchers", live: true },
   shield: { name: "Shield", live: false },
   studio: { name: "Studio", live: false },
   visibility: { name: "Visibility Check", live: false },

@@ -12,7 +12,7 @@ export default function AppHome() {
     <div className={styles.page}>
       <h1 className={styles.title}>Nythra is being built</h1>
       <p className={styles.lead}>
-        Chat, Research Desk and File Lab work today. The other workspaces will appear here as each one starts working; this page
+        Chat, Research Desk, File Lab and Watchers work today. The other workspaces will appear here as each one starts working; this page
         also shows the live state of the system behind them.
       </p>
       <p className={styles.lead}>

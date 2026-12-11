@@ -13,6 +13,9 @@ import { utcDay } from "../lib/time";
 import { applyPlanEdit, estimatePlan, isSmallTask, summarizePlan } from "../tasks/plan";
 import type { Plan, PlannedStep, TaskInput, Turn } from "../tasks/plan";
 import { cleanQuestion, estimateResearch, proposeSubQuestions, researchSteps } from "../research/plan";
+import { parseWatcherRequest } from "../watchers/config";
+import { watcherEstimate, watcherSources, watcherSteps } from "../watchers/setup";
+import { activeWatcherCount } from "../watchers/store";
 import type { ResearchInput, SubQuestion } from "../research/plan";
 import {
   insertStepStatements,
@@ -141,7 +144,7 @@ function quotaKindOf(task: TaskRow): QuotaKind {
 tasks.post("/tasks", async (c) => {
   const body = await readJson(c);
   if (!body) return fail(c, 400, "Send a JSON body.");
-  if (body.kind !== "summarize-conversation" && body.kind !== "research") return fail(c, 400, "Unknown kind of task.");
+  if (body.kind !== "summarize-conversation" && body.kind !== "research" && body.kind !== "watcher") return fail(c, 400, "Unknown kind of task.");
   const who = await ownerOf(c);
   if (!who) return fail(c, 400, NO_OWNER);
   const { config } = c.var;
@@ -158,6 +161,7 @@ tasks.post("/tasks", async (c) => {
   if (!perOwner.allowed || !perIp.allowed) return fail(c, 429, "Too many plans in the last hour. Please wait a little.");
 
   if (body.kind === "research") return createResearch(c, who, body);
+  if (body.kind === "watcher") return createWatcher(c, who, body);
 
   let title: string;
   let turns: Turn[];
@@ -276,6 +280,49 @@ async function createResearch(c: Context<AppEnv>, who: { owner: string; userId: 
   return c.json<TaskResponse>({ task: toDetail(task, await stepsOf(db, id)) }, 201);
 }
 
+/** A watcher plan: first snapshots of each page (or the news), then "Start watching". */
+async function createWatcher(c: Context<AppEnv>, who: { owner: string; userId: string | null }, body: Record<string, unknown>) {
+  const { config } = c.var;
+  const db = c.env.DB;
+  if (!who.userId) return fail(c, 403, "Sign in to use Watchers: they email you and run while you are away.");
+  const testHosts = config.isDev ? (c.env.TEST_FETCH_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean) : [];
+  const draft = parseWatcherRequest(body.watcher, config.limits.watchers.maxUrls, testHosts);
+  if (typeof draft === "string") return fail(c, 400, draft);
+  const limit = config.limits.user.activeWatchers;
+  if ((await activeWatcherCount(db, who.userId)) >= limit) {
+    return fail(c, 429, `You already have ${limit} active watchers. Pause or delete one first.`);
+  }
+  if (draft.kind === "news" && !config.tavilyKey) return fail(c, 503, "News watching is not available right now.");
+  const steps = watcherSteps(draft);
+  const prefs = await prefsOf(db, who.userId);
+  const id = randomToken(16);
+  const now = Date.now();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO tasks (id, owner, user_id, kind, title, status, input, sources, permissions, estimate, email_updates,
+           test_fail_step, created_at, updated_at)
+         VALUES (?1, ?2, ?3, 'watcher', ?4, 'proposed', ?5, ?6, ?7, ?8, ?9, NULL, ?10, ?10)`,
+      )
+      .bind(
+        id,
+        who.owner,
+        who.userId,
+        `Watcher: ${draft.name}`,
+        JSON.stringify({ draft }),
+        JSON.stringify(watcherSources(draft)),
+        JSON.stringify(prefs.permissions),
+        JSON.stringify(watcherEstimate()),
+        // Change emails are on unless the person turned task emails off.
+        prefs.emailTaskUpdates ? 1 : 0,
+        now,
+      ),
+    ...insertStepStatements(db, id, steps),
+  ]);
+  const task = (await ownTask(db, who.owner, id))!;
+  return c.json<TaskResponse>({ task: toDetail(task, await stepsOf(db, id)) }, 201);
+}
+
 /* ---------- read ---------- */
 
 tasks.get("/tasks", async (c) => {
@@ -355,7 +402,9 @@ tasks.patch("/tasks/:id", async (c) => {
     const estimate =
       task.kind === "research"
         ? estimateResearch(edited, (JSON.parse(task.estimate) as { planCostUsd?: number }).planCostUsd ?? 0)
-        : estimatePlan(edited, parseInput(task) as TaskInput);
+        : task.kind === "watcher"
+          ? watcherEstimate()
+          : estimatePlan(edited, parseInput(task) as TaskInput);
     statements.push(
       db.prepare("DELETE FROM task_steps WHERE task_id = ?1").bind(task.id),
       ...insertStepStatements(db, task.id, edited),
