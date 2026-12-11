@@ -160,7 +160,7 @@ export type Workspace = {
 export const WORKSPACES: Workspace[] = [
   {
     name: "Research Desk",
-    line: "Web research with sources. Every claim will say where it came from, or that it couldn't be confirmed.",
+    line: "Web research with sources. Every claim says where it came from, or that it couldn't be confirmed.",
     palette: [[0.01, 0.06, 0.08], [0.05, 0.3, 0.32], [0.55, 0.5, 0.38]],
     pattern: 0,
   },

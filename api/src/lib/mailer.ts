@@ -1,3 +1,4 @@
+import { withDeadline } from "./deadline";
 import type { Config } from "./config";
 import { randomToken } from "./crypto";
 import { ledgerStatement } from "./ledger";
@@ -42,27 +43,28 @@ export async function sendEmail(db: D1Database, config: Config, email: Email, me
     if (!config.email.sendInDev) return;
   }
 
-  if (!config.email.resendKey) throw new EmailUnavailableError();
+  const { resendKey, from } = config.email;
+  if (!resendKey) throw new EmailUnavailableError();
   // Global daily cap under Resend's free 100 per day. Email is not stopped by Pause: sign-in needs it.
   const day = utcDay();
   const cap = [{ subject: "global", limit: config.limits.emailsPerDay }];
   if (!(await consumeQuota(db, "emails", cap, day)).ok) throw new EmailUnavailableError("Daily email limit reached");
   // No answer in time counts as a refusal: the email is not counted and the caller is told.
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await withDeadline((signal) => fetch("https://api.resend.com/emails", {
     method: "POST",
-    signal: AbortSignal.timeout(15_000),
+    signal,
     headers: {
-      Authorization: `Bearer ${config.email.resendKey}`,
+      Authorization: `Bearer ${resendKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: config.email.from,
+      from,
       to: [email.to],
       subject: email.subject,
       text: email.text,
       html: toHtml(email.text),
     }),
-  }).catch(() => null);
+  }), 15_000).catch(() => null);
   const subject = meta.userId ? `user:${meta.userId}` : "system";
   if (!response?.ok) {
     await refundQuota(db, "emails", cap, day);

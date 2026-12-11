@@ -3,6 +3,8 @@
  * (a retry then would bill twice). Cost comes from OpenRouter's own usage report.
  */
 
+import { withDeadline } from "./deadline";
+
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 export type ChatUsage = { tokensIn: number; tokensOut: number; costUsd: number | null };
@@ -232,12 +234,16 @@ export async function fetchGenerationCost(
   for (const wait of [1000, 3000, 6000]) {
     await sleep(wait);
     try {
-      const response = await fetcher(`https://openrouter.ai/api/v1/generation?id=${encodeURIComponent(generationId)}`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(10_000),
-      });
+      const response = await withDeadline(
+        (signal) =>
+          fetcher(`https://openrouter.ai/api/v1/generation?id=${encodeURIComponent(generationId)}`, {
+            headers: { Authorization: `Bearer ${apiKey}` },
+            signal,
+          }),
+        10_000,
+      );
       if (!response.ok) continue;
-      const { data } = (await response.json()) as {
+      const { data } = (await withDeadline(() => response.json(), 10_000)) as {
         data?: { total_cost?: number; tokens_prompt?: number; tokens_completion?: number; native_tokens_prompt?: number; native_tokens_completion?: number };
       };
       if (data && typeof data.total_cost === "number") {

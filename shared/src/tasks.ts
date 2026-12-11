@@ -5,12 +5,14 @@
 
 export type TaskStatus = "proposed" | "waiting" | "running" | "done" | "failed" | "cancelled";
 export type TaskStepStatus = "pending" | "running" | "done" | "failed" | "blocked" | "cancelled";
-export type TaskKind = "summarize-conversation";
+export type TaskKind = "summarize-conversation" | "research";
 
 /** What a step reads. Permissions are checked against these before the step runs. */
 export type TaskResource =
   | { kind: "conversation"; title: string }
-  | { kind: "site"; url: string; host: string };
+  | { kind: "site"; url: string; host: string }
+  /** A web search, and the pages its results lead to (each page is checked again before it is read). */
+  | { kind: "web"; query: string };
 
 export type TaskPermissions = {
   /** Only these sites may be read (empty: any site that is not blocked). Host names, subdomains included. */
@@ -23,7 +25,52 @@ export type TaskPermissions = {
 
 export const DEFAULT_TASK_PERMISSIONS: TaskPermissions = { allowedSites: [], blockedSites: [], onlyMyFiles: false };
 
-export type TaskStepAction = "summarize-part" | "check-link" | "final-summary";
+export type TaskStepAction =
+  | "summarize-part"
+  | "check-link"
+  | "final-summary"
+  | "search"
+  | "read-sources"
+  | "select-passages"
+  | "write-report"
+  | "fact-check";
+
+/** One line of a step's work trail: what was searched, read, turned down or flagged. */
+export type TrailEntry =
+  | { kind: "search"; query: string; results: number; cached: boolean }
+  | { kind: "read"; url: string; title: string | null; chars: number }
+  | { kind: "rejected"; url: string; reason: string }
+  | { kind: "flagged"; url: string; finding: string; excerpt: string }
+  | { kind: "note"; text: string };
+
+/** A source a research report cites. */
+export type ReportSource = {
+  id: number;
+  url: string;
+  title: string;
+  accessedAt: string;
+  publishedAt: string | null;
+};
+
+export type ReportClaim = {
+  text: string;
+  /** Sources the report cites for this claim. */
+  sources: number[];
+  /** Found in the text of a cited source (checked by Nythra, not by asking the model). */
+  verified: boolean;
+  /** The source and the words in it that support the claim, when verified. */
+  evidence: { source: number; excerpt: string } | null;
+};
+
+export type ResearchReport = {
+  question: string;
+  title: string;
+  summary: string;
+  sections: { heading: string; claims: ReportClaim[] }[];
+  sources: ReportSource[];
+  verifiedCount: number;
+  unconfirmedCount: number;
+};
 
 export type PlanStep = {
   title: string;
@@ -45,6 +92,11 @@ export type TaskEstimate = {
   maxCostUsd: number;
   /** Units of the person's daily task quota used by approving. */
   quota: number;
+  /** Research: web searches and pages at most. */
+  searches?: number;
+  pages?: number;
+  /** Research: what making the plan itself cost (already spent). */
+  planCostUsd?: number;
 };
 
 export type TaskStep = PlanStep & {
@@ -52,6 +104,7 @@ export type TaskStep = PlanStep & {
   status: TaskStepStatus;
   /** Short result, shown in the trail (the full output stays on the server). */
   summary: string | null;
+  trail: TrailEntry[];
   error: string | null;
   model: string | null;
   modelLabel: string | null;
@@ -81,6 +134,8 @@ export type TaskDetail = TaskSummary & {
   /** Material the task uses, for the plan card. */
   sources: TaskResource[];
   result: string | null;
+  /** Research tasks: the structured report (claims, citations, sources). */
+  report: ResearchReport | null;
   error: string | null;
   costUsd: number;
   run: number;
@@ -96,6 +151,8 @@ export type TaskResponse = { task: TaskDetail };
 
 export type CreateTaskRequest = {
   kind: TaskKind;
+  /** Research: the question. */
+  question?: string;
   /** Signed in: a stored conversation. */
   conversationId?: string;
   /** Guests: the conversation from their tab. */
@@ -129,6 +186,8 @@ export const TASK_TEXT_LIMITS = {
   conversationChars: 60000,
   /** Links checked at most per task. */
   links: 5,
+  /** Characters of a research question. */
+  questionChars: 500,
 } as const;
 
 /** "Example.com", "https://www.example.com/x" → "www.example.com"; null if it is not a host name. */
@@ -152,6 +211,10 @@ export type PermissionVerdict = { ok: true } | { ok: false; reason: string };
 export function checkResources(resources: TaskResource[], permissions: TaskPermissions): PermissionVerdict {
   for (const resource of resources) {
     if (resource.kind === "conversation") continue;
+    if (resource.kind === "web") {
+      if (permissions.onlyMyFiles) return { ok: false, reason: "Blocked by your permissions: \"Only my files\" is on, so the web is not searched." };
+      continue;
+    }
     if (resource.kind !== "site") return { ok: false, reason: "This step reads something Nythra cannot check." };
     const host = normalizeHost(resource.host);
     if (!host) return { ok: false, reason: "This step reads an address that is not a valid site." };

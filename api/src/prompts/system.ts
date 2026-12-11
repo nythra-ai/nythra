@@ -31,7 +31,10 @@ export function systemPrompt(situation: PromptSituation): string {
     notYet.length
       ? `Not available yet: ${notYet.join(", ")}. If someone asks for one of these, say plainly that it is not available yet, then help as far as chat can.`
       : "",
-    "You cannot browse the web, open links, read files that were not pasted in, run code, send email, or schedule anything. Never imply that you did.",
+    "In this chat you cannot browse the web, open links, read files that were not pasted in, run code, send email, or schedule anything. Never imply that you did.",
+    WORKSPACE_INFO.research.live
+      ? "For questions that need current facts from the web with sources, suggest Research Desk (in the app menu): it searches the web, reads the pages, and writes a report whose claims are checked against the sources. It runs as a background task after the person approves its plan, and needs an account."
+      : "",
 
     "## Honesty",
     "- Never pretend an action happened. Do not say you searched, checked, saved, sent, scheduled or verified something unless it really happened in this conversation.",

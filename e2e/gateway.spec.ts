@@ -9,7 +9,7 @@ import {
 } from "./support/auth";
 
 // Same numbers as TEST_LIMITS in api/scripts/e2e-serve.mjs.
-const BUDGET = 0.05;
+const BUDGET = 0.15;
 const USER_MESSAGES = 4;
 
 test.describe.configure({ mode: "serial" });
@@ -130,7 +130,8 @@ test("the quota holds under parallel requests and says when it resets", async ({
   const status = await (await admin.request.get("/api/status")).json();
   expect(status.quotas).toEqual([
     { kind: "messages", label: "Messages", used: USER_MESSAGES, limit: USER_MESSAGES, remaining: 0 },
-    // Tasks have their own allowance: used-up messages do not touch it.
+    // Research and tasks have their own allowances: used-up messages do not touch them.
+    { kind: "research", label: "Research runs", used: 0, limit: 5, remaining: 5 },
     { kind: "tasks", label: "Tasks", used: 0, limit: 20, remaining: 20 },
   ]);
 

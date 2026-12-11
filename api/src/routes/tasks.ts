@@ -1,17 +1,19 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { parsePermissions } from "@nythra/shared";
-import type { EditTaskRequest, TaskPrefs, TaskResponse, TasksResponse } from "@nythra/shared";
+import type { EditTaskRequest, QuotaKind, TaskPrefs, TaskResource, TaskResponse, TasksResponse } from "@nythra/shared";
 import type { AppEnv } from "../lib/app-env";
 import { randomToken } from "../lib/crypto";
 import { GateError, admit, gateOf, requesterOf } from "../lib/gateway";
 import { fail, readJson } from "../lib/http";
-import { refundQuota } from "../lib/quota";
+import { quotaChecks, refundQuota } from "../lib/quota";
 import type { QuotaCheck } from "../lib/quota";
 import { hitRateLimit } from "../lib/rate-limit";
 import { utcDay } from "../lib/time";
 import { applyPlanEdit, estimatePlan, isSmallTask, summarizePlan } from "../tasks/plan";
-import type { Plan, PlannedStep, Turn } from "../tasks/plan";
+import type { Plan, PlannedStep, TaskInput, Turn } from "../tasks/plan";
+import { cleanQuestion, estimateResearch, proposeSubQuestions, researchSteps } from "../research/plan";
+import type { ResearchInput, SubQuestion } from "../research/plan";
 import {
   insertStepStatements,
   instanceId,
@@ -103,7 +105,7 @@ async function approve(c: Context<AppEnv>, task: TaskRow, userId: string | null)
   const gate = await gateOf(c);
   let checks: QuotaCheck[];
   try {
-    checks = await admit(gate, "tasks");
+    checks = await admit(gate, quotaKindOf(task));
   } catch (error) {
     if (error instanceof GateError) return fail(c, error.status, error.message);
     throw error;
@@ -117,16 +119,21 @@ async function approve(c: Context<AppEnv>, task: TaskRow, userId: string | null)
     .bind(now, task.id, task.owner, limit)
     .run();
   if (!update.meta.changes) {
-    await refundQuota(c.env.DB, "tasks", checks, utcDay());
+    await refundQuota(c.env.DB, quotaKindOf(task), checks, utcDay());
     const current = await ownTask(c.env.DB, task.owner, task.id);
     if (current?.status !== "proposed") return fail(c, 409, "This plan was already approved or cancelled.");
     return fail(c, 429, `You can run ${limit} ${limit === 1 ? "task" : "tasks"} at once. Wait for one to finish, or cancel it.`);
   }
   if (!(await startRun(c, task.id, task.run + 1))) {
-    await refundQuota(c.env.DB, "tasks", checks, utcDay());
+    await refundQuota(c.env.DB, quotaKindOf(task), checks, utcDay());
     return fail(c, 503, "The task could not be started. Please try again.");
   }
   return null;
+}
+
+/** Each kind of task draws on its own daily allowance. */
+function quotaKindOf(task: TaskRow): QuotaKind {
+  return task.kind === "research" ? "research" : "tasks";
 }
 
 /* ---------- plan ---------- */
@@ -134,15 +141,23 @@ async function approve(c: Context<AppEnv>, task: TaskRow, userId: string | null)
 tasks.post("/tasks", async (c) => {
   const body = await readJson(c);
   if (!body) return fail(c, 400, "Send a JSON body.");
-  if (body.kind !== "summarize-conversation") return fail(c, 400, "Unknown kind of task.");
+  if (body.kind !== "summarize-conversation" && body.kind !== "research") return fail(c, 400, "Unknown kind of task.");
   const who = await ownerOf(c);
   if (!who) return fail(c, 400, NO_OWNER);
   const { config } = c.var;
   const db = c.env.DB;
 
+  // Research is not open to guests (their research allowance is 0 in the configuration).
+  if (body.kind === "research") {
+    const [own] = quotaChecks(await requesterOf(c), "research", config.limits);
+    if (!own || own.limit <= 0) return fail(c, 403, "Sign in to use Research Desk.");
+  }
+
   const perOwner = await hitRateLimit(db, "task-plan", who.owner, config.limits.tasks.plansPerHour, HOUR_MS);
   const perIp = await hitRateLimit(db, "task-plan-ip", c.var.ipKey, config.limits.tasks.plansPerHour * 2, HOUR_MS);
   if (!perOwner.allowed || !perIp.allowed) return fail(c, 429, "Too many plans in the last hour. Please wait a little.");
+
+  if (body.kind === "research") return createResearch(c, who, body);
 
   let title: string;
   let turns: Turn[];
@@ -205,6 +220,61 @@ tasks.post("/tasks", async (c) => {
   const task = (await ownTask(db, who.owner, id))!;
   return c.json<TaskResponse>({ task: toDetail(task, await stepsOf(db, id)) }, 201);
 });
+
+/** A research plan: the model breaks the question down (one small call), the rest is computed. */
+async function createResearch(c: Context<AppEnv>, who: { owner: string; userId: string | null }, body: Record<string, unknown>) {
+  const { config } = c.var;
+  const db = c.env.DB;
+  const question = cleanQuestion(body.question);
+  if (typeof question !== "string") return fail(c, 400, question.error);
+  if (!config.openRouterKey || !config.tavilyKey) return fail(c, 503, "Research is not available right now.");
+
+  let subQuestions: SubQuestion[];
+  let planCostUsd = 0;
+  try {
+    ({ subQuestions, costUsd: planCostUsd } = await proposeSubQuestions(await gateOf(c), question));
+  } catch (error) {
+    if (error instanceof GateError && (error.code === "paused" || error.code === "unavailable")) return fail(c, error.status, error.message);
+    // The plan can still be made without the breakdown: one search for the question itself.
+    subQuestions = [{ question, query: question.slice(0, 200) }];
+  }
+  // Development only: known pages read first, to test the shield.
+  const testSources =
+    config.isDev && Array.isArray(body.testSources)
+      ? (body.testSources as unknown[]).filter((url): url is string => typeof url === "string").slice(0, 3)
+      : [];
+  const input: ResearchInput = { question, subQuestions, ...(testSources.length ? { testSources } : {}) };
+  const steps = researchSteps(input);
+  const estimate = estimateResearch(steps, planCostUsd);
+  const prefs = await prefsOf(db, who.userId);
+  const sources: TaskResource[] = subQuestions.map((sub) => ({ kind: "web", query: sub.query }));
+
+  const id = randomToken(16);
+  const now = Date.now();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO tasks (id, owner, user_id, kind, title, status, input, sources, permissions, estimate, email_updates,
+           test_fail_step, created_at, updated_at)
+         VALUES (?1, ?2, ?3, 'research', ?4, 'proposed', ?5, ?6, ?7, ?8, ?9, NULL, ?10, ?10)`,
+      )
+      .bind(
+        id,
+        who.owner,
+        who.userId,
+        `Research: ${question.length > 90 ? `${question.slice(0, 89)}…` : question}`,
+        JSON.stringify(input),
+        JSON.stringify(sources),
+        JSON.stringify(prefs.permissions),
+        JSON.stringify(estimate),
+        who.userId && prefs.emailTaskUpdates ? 1 : 0,
+        now,
+      ),
+    ...insertStepStatements(db, id, steps),
+  ]);
+  const task = (await ownTask(db, who.owner, id))!;
+  return c.json<TaskResponse>({ task: toDetail(task, await stepsOf(db, id)) }, 201);
+}
 
 /* ---------- read ---------- */
 
@@ -282,7 +352,10 @@ tasks.patch("/tasks/:id", async (c) => {
     const current: PlannedStep[] = (await stepsOf(db, task.id)).map(plannedStep);
     const edited = applyPlanEdit(current, body);
     if (typeof edited === "string") return fail(c, 400, edited);
-    const estimate = estimatePlan(edited, parseInput(task));
+    const estimate =
+      task.kind === "research"
+        ? estimateResearch(edited, (JSON.parse(task.estimate) as { planCostUsd?: number }).planCostUsd ?? 0)
+        : estimatePlan(edited, parseInput(task) as TaskInput);
     statements.push(
       db.prepare("DELETE FROM task_steps WHERE task_id = ?1").bind(task.id),
       ...insertStepStatements(db, task.id, edited),

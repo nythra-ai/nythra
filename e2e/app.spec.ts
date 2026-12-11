@@ -8,7 +8,7 @@ test("health endpoint reports a live database", async ({ request }) => {
   const body = await response.json();
   expect(body.ok).toBe(true);
   expect(body.database.ok).toBe(true);
-  expect(body.database.migrations).toEqual(["0001_init.sql", "0002_auth.sql", "0003_gateway.sql", "0004_chat.sql", "0005_tasks.sql"]);
+  expect(body.database.migrations).toEqual(["0001_init.sql", "0002_auth.sql", "0003_gateway.sql", "0004_chat.sql", "0005_tasks.sql", "0006_research.sql"]);
   // The time comes from the server at request time, not from a constant.
   expect(Math.abs(Date.parse(body.time) - Date.now())).toBeLessThan(60_000);
 });

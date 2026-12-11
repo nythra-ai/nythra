@@ -4,7 +4,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { TASK_STATUS_LABELS } from "@nythra/shared";
-import type { TaskDetail, TaskPermissions, TaskResponse, TaskStatus, TaskStep, TaskSummary, TasksResponse } from "@nythra/shared";
+import type {
+  TaskDetail,
+  TaskPermissions,
+  TaskResource,
+  TaskResponse,
+  TaskStatus,
+  TaskStep,
+  TaskSummary,
+  TasksResponse,
+} from "@nythra/shared";
 import { Markdown } from "@/components/Markdown";
 import { apiGet, apiSend } from "@/lib/api";
 import { refreshStatus } from "@/lib/status";
@@ -18,6 +27,7 @@ import {
   turnOnNotifications,
   usd,
 } from "@/lib/tasks";
+import { ResearchReportView } from "./ResearchReport";
 import styles from "./tasks.module.css";
 
 export function Tasks() {
@@ -232,7 +242,12 @@ function TaskView({ id }: { id: string }) {
           <h1 className={styles.title}>{task.title}</h1>
           <p className={styles.taskMeta}>
             <StatusBadge status={task.status} /> {task.stepsDone} of {task.stepsTotal} steps
-            {task.costUsd > 0 && <> · cost so far {usd(task.costUsd)}</>}
+            {task.costUsd > 0 && (
+              <>
+                {" "}
+                · {isActive(task.status) ? "cost so far" : "cost"} {usd(task.costUsd)}
+              </>
+            )}
           </p>
         </div>
         <NotifyToggle />
@@ -267,7 +282,9 @@ function TaskView({ id }: { id: string }) {
                 Cancel
               </button>
             </div>
-            <p className={styles.note}>Nothing runs until you approve. Approving uses 1 of today&apos;s tasks.</p>
+            <p className={styles.note}>
+              Nothing runs until you approve. Approving uses 1 of today&apos;s {task.kind === "research" ? "research runs" : "tasks"}.
+            </p>
           </PlanCard>
         ))}
 
@@ -292,6 +309,15 @@ function TaskView({ id }: { id: string }) {
           )}
           {task.status === "cancelled" && <p className={styles.note}>This task was cancelled. Steps that had finished are kept below.</p>}
 
+          {task.status === "done" && task.report && <ResearchReportView report={task.report} />}
+
+          {task.status === "done" && task.result && !task.report && (
+            <section className={styles.result} aria-label="Result" data-testid="task-result">
+              <h2 className={styles.sectionTitle}>Result</h2>
+              <Markdown text={task.result} />
+            </section>
+          )}
+
           <Progress steps={task.steps} />
 
           {isActive(task.status) && (
@@ -302,12 +328,6 @@ function TaskView({ id }: { id: string }) {
             </div>
           )}
 
-          {task.status === "done" && task.result && (
-            <section className={styles.result} aria-label="Result" data-testid="task-result">
-              <h2 className={styles.sectionTitle}>Result</h2>
-              <Markdown text={task.result} />
-            </section>
-          )}
 
           <Trail task={task} />
 
@@ -344,7 +364,7 @@ function PlanCard({ task, children }: { task: TaskDetail; children: React.ReactN
         <div>
           <dt>Uses</dt>
           <dd data-testid="plan-sources">
-            {task.sources.map((source) => (source.kind === "conversation" ? `your conversation “${source.title}”` : source.host)).join(", ")}
+            {task.sources.map(describeSource).join(", ")}
           </dd>
         </div>
         <div>
@@ -352,11 +372,23 @@ function PlanCard({ task, children }: { task: TaskDetail; children: React.ReactN
           <dd data-testid="plan-estimate">
             about {usd(task.estimate.costUsd)}, at most {usd(task.estimate.maxCostUsd)} ({task.estimate.aiCalls} AI{" "}
             {task.estimate.aiCalls === 1 ? "call" : "calls"}), paid by Nythra
+            {task.estimate.searches !== undefined && (
+              <>
+                <br />
+                up to {task.estimate.searches} web {task.estimate.searches === 1 ? "search" : "searches"} and {task.estimate.pages} pages read
+              </>
+            )}
+            {task.estimate.planCostUsd ? (
+              <>
+                <br />
+                making this plan cost {usd(task.estimate.planCostUsd)}
+              </>
+            ) : null}
           </dd>
         </div>
         <div>
           <dt>Quota</dt>
-          <dd>1 task</dd>
+          <dd>{task.kind === "research" ? "1 research run" : "1 task"}</dd>
         </div>
         <div>
           <dt>Permissions</dt>
@@ -565,21 +597,68 @@ function Trail({ task }: { task: TaskDetail }) {
                   {step.title}
                   {step.attempts > 1 ? ` (${step.attempts} tries)` : ""}
                 </td>
-                <td>{step.resources.map((resource) => (resource.kind === "conversation" ? "your conversation" : resource.url)).join(", ")}</td>
+                <td>{step.resources.length ? step.resources.map(describeSource).join(", ") : "earlier steps"}</td>
                 <td>{step.modelLabel ?? "No AI"}</td>
-                <td>{duration(step.startedAt, step.finishedAt)}</td>
-                <td data-testid="trail-cost">{usd(step.costUsd)}</td>
+                <td className={styles.nowrap}>{duration(step.startedAt, step.finishedAt)}</td>
+                <td className={styles.nowrap} data-testid="trail-cost">
+                  {usd(step.costUsd)}
+                </td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={4}>Total cost</td>
-              <td data-testid="trail-total">{usd(task.costUsd)}</td>
+              <td colSpan={4}>
+                Total cost
+                {task.estimate.planCostUsd ? ` (plus ${usd(task.estimate.planCostUsd)} for making the plan)` : ""}
+              </td>
+              <td className={styles.nowrap} data-testid="trail-total">
+                {usd(task.costUsd)}
+              </td>
             </tr>
           </tfoot>
         </table>
       </div>
+      <WorkLog steps={task.steps} />
     </details>
+  );
+}
+
+const describeSource = (source: TaskResource) =>
+  source.kind === "conversation" ? `your conversation “${source.title}”` : source.kind === "web" ? `web search “${source.query}”` : source.url;
+
+/** Searches, pages read, pages turned down (and why), and what the shield removed. */
+function WorkLog({ steps }: { steps: TaskStep[] }) {
+  const entries = steps.flatMap((step) => step.trail.map((entry) => ({ step: step.index, entry })));
+  if (!entries.length) return null;
+  return (
+    <ul className={styles.workLog} data-testid="work-log">
+      {entries.map(({ step, entry }, index) => (
+        <li key={index} data-kind={entry.kind} data-testid="work-log-entry">
+          <span className={styles.logStep}>Step {step + 1}</span>
+          {entry.kind === "search" && (
+            <span>
+              Searched “{entry.query}”: {entry.results} results{entry.cached ? " (from the 24-hour cache)" : ""}
+            </span>
+          )}
+          {entry.kind === "read" && (
+            <span>
+              Read <a href={entry.url} target="_blank" rel="noopener noreferrer nofollow">{entry.title ?? entry.url}</a> ({entry.chars.toLocaleString("en-US")} characters)
+            </span>
+          )}
+          {entry.kind === "rejected" && (
+            <span>
+              Not read: {entry.url}. {entry.reason}
+            </span>
+          )}
+          {entry.kind === "flagged" && (
+            <span className={styles.flagged}>
+              {entry.finding} on {entry.url}: “{entry.excerpt}”
+            </span>
+          )}
+          {entry.kind === "note" && <span>{entry.text}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }

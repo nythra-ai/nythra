@@ -73,6 +73,8 @@ export const NO_USER_DATA_TABLES: Record<string, string> = {
   settings: "Admin switches such as Pause.",
   tavily_cache: "Shared 24-hour search cache, not linked to anyone.",
   tavily_months: "Global search credit count per month.",
+  fetch_hosts: "When a host was last fetched (politeness), not linked to anyone.",
+  robots_cache: "Public robots.txt files, not linked to anyone.",
 };
 
 /** R2 prefixes holding a person's files. None yet; File Lab and Studio phases add theirs. */

@@ -12,8 +12,8 @@ export default function AppHome() {
     <div className={styles.page}>
       <h1 className={styles.title}>Nythra is being built</h1>
       <p className={styles.lead}>
-        Chat works today. The workspaces will appear here as each one starts working; until then, this page shows the
-        live state of the system behind them.
+        Chat and Research Desk work today. The other workspaces will appear here as each one starts working; this page
+        also shows the live state of the system behind them.
       </p>
       <p className={styles.lead}>
         <Link className={styles.primaryButton} href="/app/chat">

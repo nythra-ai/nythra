@@ -32,8 +32,10 @@ async function guest(browser: Browser) {
   const context = await browser.newContext();
   await useClientIp(context, uniqueIp());
   const page = await context.newPage();
-  await page.goto("/app/tasks"); // gets the guest cookie
+  await page.goto("/app/tasks");
   await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
+  // The guest cookie comes with /api/me; make sure it is set before calling the API.
+  await page.evaluate(() => fetch("/api/me").then((response) => response.ok));
   return { context, page };
 }
 
@@ -166,6 +168,7 @@ test("a task is planned, approved, runs to Done and shows its real cost", async 
 });
 
 test("no step runs without Approve, even through the API", async ({ browser }) => {
+  const started = Date.now();
   const { context: g, page } = await guest(browser);
   const created = await api(page, "POST", "/tasks", {
     kind: "summarize-conversation",
@@ -210,7 +213,7 @@ test("no step runs without Approve, even through the API", async ({ browser }) =
   await page.waitForTimeout(2000);
   expect(taskRow(id)).toMatchObject({ status: "proposed", run: 0 });
   expect(stepRows(id).every((step) => step.status === "pending" && step.attempts === 0)).toBe(true);
-  expect(d1("SELECT id FROM ledger WHERE feature = 'task' AND instr(subject, 'guest:') = 1 AND created_at > " + (Date.now() - 60_000))).toEqual([]);
+  expect(d1(`SELECT id FROM ledger WHERE feature = 'task' AND instr(subject, 'guest:') = 1 AND created_at > ${started}`)).toEqual([]);
 
   // Cancel before approval: it can never run.
   expect((await api(page, "POST", `/tasks/${id}/cancel`)).body.task.status).toBe("cancelled");
@@ -228,6 +231,8 @@ test("Cancel stops a running task, and guests run one task at a time", async ({ 
   ]);
   const first = await api(page, "POST", "/tasks", { kind: "summarize-conversation", history });
   const second = await api(page, "POST", "/tasks", { kind: "summarize-conversation", history: history.slice(0, 2) });
+  expect(first.status, JSON.stringify(first.body)).toBe(201);
+  expect(second.status, JSON.stringify(second.body)).toBe(201);
   const id = first.body.task.id;
   expect(first.body.task.steps.length).toBeGreaterThanOrEqual(4);
 
@@ -243,8 +248,10 @@ test("Cancel stops a running task, and guests run one task at a time", async ({ 
   await page.getByRole("button", { name: "Cancel task" }).click();
   await expect(view(page)).toHaveAttribute("data-status", "cancelled");
 
-  // Nothing moves after Cancel: no new steps finish, no new costs.
-  await page.waitForTimeout(4000);
+  // The step that was running stops within seconds and records what it cost (OpenRouter reports
+  // the cost of a cut-off answer a moment later). After that, nothing moves: no new steps, no new costs.
+  await expect.poll(() => stepRows(id).some((step) => step.status === "running"), { timeout: 30_000 }).toBe(false);
+  await page.waitForTimeout(1000);
   const settled = stepRows(id);
   const ledgerAfter = d1<{ n: number }>("SELECT COUNT(*) AS n FROM ledger WHERE feature = 'task'")[0]!.n;
   await page.waitForTimeout(5000);

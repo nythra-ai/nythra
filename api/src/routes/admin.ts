@@ -135,7 +135,7 @@ admin.post("/test-search", async (c) => {
   const query = typeof body?.query === "string" ? body.query.trim() : "";
   if (!query || query.length > 300) return fail(c, 400, "Write a query of up to 300 characters.");
   try {
-    const { cached, credits, response } = await tavilySearch(c, "admin.test", { query, maxResults: 3 });
+    const { cached, credits, response } = await tavilySearch(await gateOf(c), "admin.test", { query, maxResults: 3 });
     return c.json<AdminTestSearchResponse>({
       cached,
       credits,

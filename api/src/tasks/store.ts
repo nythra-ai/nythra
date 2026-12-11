@@ -3,6 +3,7 @@ import type {
   TaskDetail,
   TaskEstimate,
   TaskKind,
+  ResearchReport,
   TaskPermissions,
   TaskPrefs,
   TaskResource,
@@ -10,7 +11,9 @@ import type {
   TaskStep,
   TaskStepStatus,
   TaskSummary,
+  TrailEntry,
 } from "@nythra/shared";
+import type { ResearchInput } from "../research/plan";
 import type { PlannedStep, TaskInput } from "./plan";
 
 export type TaskRow = {
@@ -26,6 +29,7 @@ export type TaskRow = {
   estimate: string;
   run: number;
   result: string | null;
+  report: string | null;
   error: string | null;
   email_updates: number;
   test_fail_step: number | null;
@@ -50,6 +54,7 @@ export type StepRow = {
   status: TaskStepStatus;
   output: string | null;
   summary: string | null;
+  trail: string | null;
   error: string | null;
   model: string | null;
   tokens_in: number;
@@ -66,8 +71,8 @@ export const ACTIVE_STATUSES: TaskStatus[] = ["waiting", "running"];
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 const LABELS = new Map(Object.values(MODELS).map((model) => [model.id, model.label]));
 
-export function parseInput(row: TaskRow): TaskInput {
-  return JSON.parse(row.input) as TaskInput;
+export function parseInput(row: TaskRow): TaskInput | ResearchInput {
+  return JSON.parse(row.input) as TaskInput | ResearchInput;
 }
 
 export function parsedPermissions(row: TaskRow): TaskPermissions | null {
@@ -99,6 +104,7 @@ function toStep(row: StepRow): TaskStep {
     index: row.idx,
     status: row.status,
     summary: row.summary,
+    trail: row.trail ? (JSON.parse(row.trail) as TrailEntry[]) : [],
     error: row.error,
     model: row.model,
     modelLabel: row.model ? (LABELS.get(row.model) ?? row.model) : null,
@@ -133,6 +139,7 @@ export function toDetail(row: TaskRow, steps: StepRow[]): TaskDetail {
     permissions: parsedPermissions(row) ?? DEFAULT_TASK_PERMISSIONS,
     sources: JSON.parse(row.sources) as TaskResource[],
     result: row.result,
+    report: row.report ? (JSON.parse(row.report) as ResearchReport) : null,
     error: row.error,
     costUsd: Math.round(steps.reduce((sum, step) => sum + step.cost_usd, 0) * 1_000_000) / 1_000_000,
     run: row.run,
@@ -214,7 +221,10 @@ export async function prefsOf(db: D1Database, userId: string | null): Promise<Ta
   };
 }
 
-/** Workflow instance id of a task's run. */
+/**
+ * Workflow instance id of a task's run. Workflows only accept ids that start with a letter, digit
+ * or "_", and task ids are random base64url (they can start with "-"), hence the prefix.
+ */
 export function instanceId(taskId: string, run: number): string {
-  return `${taskId}-r${run}`;
+  return `task_${taskId}-r${run}`;
 }

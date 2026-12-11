@@ -51,6 +51,8 @@ export type Vars = {
   EMAIL_SEND_IN_DEV?: string;
   /** Development only: JSON that overrides numbers in LIMITS, so tests can use tiny budgets. */
   TEST_LIMITS?: string;
+  /** Development only: comma-separated host:port pairs research may fetch although they are not public (test pages). */
+  TEST_FETCH_HOSTS?: string;
 };
 
 export type Bindings = { DB: D1Database; ASSETS: Fetcher; TASKS: Workflow<TaskParams> } & Vars & Secrets;

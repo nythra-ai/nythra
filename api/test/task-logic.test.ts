@@ -165,6 +165,7 @@ describe("task engine helpers", () => {
     status: "done",
     output: null,
     summary: null,
+    trail: null,
     error: null,
     model: null,
     tokens_in: 0,
@@ -205,5 +206,15 @@ describe("task engine helpers", () => {
     expect(quotaChecks({ kind: "user", userId: "u", ipKey: "i" }, "tasks", limits)).toEqual([{ subject: "user:u", limit: LIMITS.user.tasksPerDay }]);
     // Guests still cannot use other paid features.
     expect(quotaChecks({ kind: "guest", guestKey: "g", ipKey: "i" }, "research", limits).every((check) => check.limit === 0)).toBe(true);
+  });
+});
+
+describe("workflow instance ids", () => {
+  it("always start with a letter, whatever the random task id looks like", async () => {
+    const { instanceId } = await import("../src/tasks/store");
+    for (const id of ["-abc", "_abc", "abc", "9xY-_z"]) {
+      expect(instanceId(id, 2)).toMatch(/^[a-zA-Z][a-zA-Z0-9_-]*$/);
+      expect(instanceId(id, 2).length).toBeLessThanOrEqual(100);
+    }
   });
 });

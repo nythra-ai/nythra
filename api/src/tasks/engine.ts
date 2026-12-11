@@ -1,7 +1,9 @@
 import { checkResources } from "@nythra/shared";
-import type { TaskPermissions, TaskResource } from "@nythra/shared";
+import type { TaskPermissions, TaskResource, TrailEntry } from "@nythra/shared";
+import { researchStep } from "../research/steps";
 import type { Bindings, Config } from "../lib/config";
 import { readConfig } from "../lib/config";
+import { withDeadline } from "../lib/deadline";
 import { GateError, startAi } from "../lib/gateway";
 import type { Gate } from "../lib/gateway";
 import { sendEmail } from "../lib/mailer";
@@ -32,7 +34,7 @@ const SYSTEM = [
 /** How often a running AI step looks for Cancel. */
 const CANCEL_CHECK_MS = 1500;
 
-function requesterOf(task: TaskRow): Requester {
+export function taskRequester(task: TaskRow): Requester {
   if (task.owner.startsWith("user:")) return { kind: "user", userId: task.owner.slice(5), ipKey: "task" };
   return { kind: "guest", guestKey: task.owner.slice(6), ipKey: "task" };
 }
@@ -79,12 +81,19 @@ export async function finishRun(ctx: EngineContext, { taskId, run }: TaskParams)
     await failRun(ctx, task, "Some steps did not finish. You can resume the task.");
     return;
   }
-  const result = steps.at(-1)?.output ?? "";
+  const last = steps.at(-1);
+  let result = last?.output ?? "";
+  let report: string | null = null;
+  if (last?.action === "fact-check" && last.output) {
+    const checked = JSON.parse(last.output) as { markdown: string; report: unknown };
+    result = checked.markdown;
+    report = JSON.stringify(checked.report);
+  }
   const now = Date.now();
   const update = await ctx.env.DB.prepare(
-    "UPDATE tasks SET status = 'done', result = ?1, error = NULL, finished_at = ?2, updated_at = ?2 WHERE id = ?3 AND run = ?4 AND status = 'running'",
+    "UPDATE tasks SET status = 'done', result = ?1, report = ?2, error = NULL, finished_at = ?3, updated_at = ?3 WHERE id = ?4 AND run = ?5 AND status = 'running'",
   )
-    .bind(result, now, taskId, run)
+    .bind(result, report, now, taskId, run)
     .run();
   if (update.meta.changes) await notify(ctx, task, "done", null);
 }
@@ -115,11 +124,14 @@ async function notify(ctx: EngineContext, task: TaskRow, outcome: "done" | "fail
   }
 }
 
-type StepResult =
-  | { kind: "done"; output: string; summary: string; model: string | null; tokensIn: number; tokensOut: number; costUsd: number }
-  | { kind: "cancelled"; model: string | null; tokensIn: number; tokensOut: number; costUsd: number }
-  | { kind: "failed"; error: string; model: string | null; tokensIn: number; tokensOut: number; costUsd: number }
-  | { kind: "blocked"; error: string };
+export type StepCost = { model: string | null; tokensIn: number; tokensOut: number; costUsd: number };
+export const NO_COST: StepCost = { model: null, tokensIn: 0, tokensOut: 0, costUsd: 0 };
+
+export type StepResult =
+  | ({ kind: "done"; output: string; summary: string; trail?: TrailEntry[] } & StepCost)
+  | ({ kind: "cancelled"; trail?: TrailEntry[] } & StepCost)
+  | ({ kind: "failed"; error: string; trail?: TrailEntry[] } & StepCost)
+  | { kind: "blocked"; error: string; trail?: TrailEntry[] };
 
 /** Runs step `index` of a run. Returns { stop: true } when the run must not go on. */
 export async function runStep(ctx: EngineContext, { taskId, run }: TaskParams, index: number): Promise<StepOutcome> {
@@ -170,11 +182,13 @@ export async function runStep(ctx: EngineContext, { taskId, run }: TaskParams, i
     result =
       row.action === "check-link"
         ? await checkLink(row, permissions!)
-        : await aiStep(ctx, config, task, row, steps, parseInput(task));
+        : row.action === "summarize-part" || row.action === "final-summary"
+          ? await aiStep(ctx, config, task, row, steps, parseInput(task) as TaskInput)
+          : await researchStep({ ctx, config, task, row, steps, permissions: permissions! });
   } catch (error) {
     const message = error instanceof GateError ? error.message : "This step could not be finished.";
     if (!(error instanceof GateError)) console.error("Task step failed", error);
-    result = { kind: "failed", error: message, model: null, tokensIn: 0, tokensOut: 0, costUsd: 0 };
+    result = { kind: "failed", error: message, ...NO_COST };
   }
 
   await markStep(db, row, result);
@@ -186,14 +200,14 @@ export async function runStep(ctx: EngineContext, { taskId, run }: TaskParams, i
 
 async function markStep(db: D1Database, row: StepRow, result: StepResult) {
   const now = Date.now();
-  const cost = "costUsd" in result ? result : { model: null, tokensIn: 0, tokensOut: 0, costUsd: 0 };
+  const cost: StepCost = "costUsd" in result ? result : NO_COST;
   const status = result.kind;
   await db.batch([
     db
       .prepare(
         `UPDATE task_steps SET status = ?1, output = ?2, summary = ?3, error = ?4,
            model = COALESCE(?5, model), tokens_in = tokens_in + ?6, tokens_out = tokens_out + ?7, cost_usd = cost_usd + ?8,
-           finished_at = ?9
+           finished_at = ?9, trail = ?12
          WHERE task_id = ?10 AND idx = ?11`,
       )
       .bind(
@@ -208,6 +222,7 @@ async function markStep(db: D1Database, row: StepRow, result: StepResult) {
         now,
         row.task_id,
         row.idx,
+        result.trail?.length ? JSON.stringify(result.trail) : null,
       ),
     db.prepare("UPDATE tasks SET updated_at = ?1 WHERE id = ?2").bind(now, row.task_id),
   ]);
@@ -238,43 +253,81 @@ async function aiStep(
   steps: StepRow[],
   input: TaskInput,
 ): Promise<StepResult> {
-  const db = ctx.env.DB;
   const material = materialFor(row, steps, input);
-  const gate: Gate = { db, config, requester: requesterOf(task), waitUntil: ctx.waitUntil };
-  const abort = new AbortController();
-  const call = await startAi(gate, {
+  const answer = await callModel(ctx, config, task, {
     feature: "task",
     role: "default",
     maxTokens: row.action === "final-summary" ? STEP_TOKENS.final.max : STEP_TOKENS.part.max,
-    quota: null,
-    signal: abort.signal,
     messages: [
       { role: "system", content: SYSTEM },
       { role: "user", content: `${row.instruction ?? ""}\n\n<material>\n${material}\n</material>` },
     ],
   });
+  if (answer.kind !== "done") return answer;
+  return { kind: "done", output: answer.text, summary: plain(answer.text), ...answer.cost };
+}
 
+/** The gate for a task's paid calls: billed to the task's owner, quota already taken at Approve. */
+export function gateFor(ctx: EngineContext, config: Config, task: TaskRow): Gate {
+  return { db: ctx.env.DB, config, requester: taskRequester(task), waitUntil: ctx.waitUntil };
+}
+
+/** Whether the run is still wanted (not cancelled, not deleted, not replaced by a newer run). */
+export async function stillWanted(db: D1Database, task: TaskRow): Promise<boolean> {
+  const current = await db.prepare("SELECT status, run FROM tasks WHERE id = ?1").bind(task.id).first<{ status: string; run: number }>();
+  return Boolean(current && current.status === "running" && current.run === task.run);
+}
+
+export type ModelAnswer =
+  | { kind: "done"; text: string; cost: StepCost }
+  | ({ kind: "cancelled" } & StepCost)
+  | ({ kind: "failed"; error: string } & StepCost);
+
+/** One model call for a task step, through the gateway, stopping within seconds on Cancel. */
+export async function callModel(
+  ctx: EngineContext,
+  config: Config,
+  task: TaskRow,
+  request: { feature: string; role: "default" | "analysis"; maxTokens: number; messages: { role: "system" | "user" | "assistant"; content: string }[] },
+): Promise<ModelAnswer> {
+  const db = ctx.env.DB;
+  const abort = new AbortController();
+  // Cancel is checked on a timer, so it also stops a call that has not started answering yet.
   let cancelled = false;
-  let lastCheck = Date.now();
-  for await (const piece of call.text) {
-    void piece;
-    if (Date.now() - lastCheck < CANCEL_CHECK_MS) continue;
-    lastCheck = Date.now();
-    const current = await db.prepare("SELECT status, run FROM tasks WHERE id = ?1").bind(task.id).first<{ status: string; run: number }>();
-    if (!current || current.status !== "running" || current.run !== task.run) {
-      cancelled = true;
-      abort.abort();
-      break;
+  const watcher = setInterval(() => {
+    if (cancelled) return;
+    stillWanted(db, task)
+      .then((wanted) => {
+        if (!wanted && !cancelled) {
+          cancelled = true;
+          abort.abort();
+        }
+      })
+      .catch(() => undefined);
+  }, CANCEL_CHECK_MS);
+  try {
+    let call;
+    try {
+      call = await startAi(gateFor(ctx, config, task), { ...request, quota: null, signal: abort.signal });
+    } catch (error) {
+      if (cancelled) return { kind: "cancelled", ...NO_COST };
+      throw error;
     }
+    for await (const piece of call.text) {
+      void piece;
+      if (cancelled) break;
+    }
+    const result = await call.settled;
+    const cost = { model: result.model, tokensIn: result.tokensIn, tokensOut: result.tokensOut, costUsd: result.costUsd };
+    if (cancelled) return { kind: "cancelled", ...cost };
+    const text = result.text.trim();
+    if (result.status === "error" || result.status === "aborted" || !text) {
+      return { kind: "failed", error: "The AI provider stopped answering.", ...cost };
+    }
+    return { kind: "done", text, cost };
+  } finally {
+    clearInterval(watcher);
   }
-  const result = await call.settled;
-  const cost = { model: result.model, tokensIn: result.tokensIn, tokensOut: result.tokensOut, costUsd: result.costUsd };
-  if (cancelled) return { kind: "cancelled", ...cost };
-  const text = result.text.trim();
-  if (result.status === "error" || result.status === "aborted" || !text) {
-    return { kind: "failed", error: "The AI provider stopped answering.", ...cost };
-  }
-  return { kind: "done", output: text, summary: plain(text), ...cost };
 }
 
 export type LinkResult = { url: string; finalUrl: string; status: number; ok: boolean; title: string | null; error: string | null };
@@ -317,11 +370,15 @@ async function checkLink(row: StepRow, permissions: TaskPermissions): Promise<St
 
     let response: Response;
     try {
-      response = await fetch(target.url, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(10_000),
-        headers: { "User-Agent": "NythraBot/1.0 (link check for a person's task)", Accept: "text/html,*/*;q=0.5" },
-      });
+      response = await withDeadline(
+        (signal) =>
+          fetch(target.url, {
+            redirect: "manual",
+            signal,
+            headers: { "User-Agent": "NythraBot/1.0 (link check for a person's task)", Accept: "text/html,*/*;q=0.5" },
+          }),
+        10_000,
+      );
     } catch {
       result.error = "no answer";
       break;
@@ -342,8 +399,9 @@ async function checkLink(row: StepRow, permissions: TaskPermissions): Promise<St
       const decoder = new TextDecoder();
       let html = "";
       let bytes = 0;
-      while (bytes < MAX_PAGE_BYTES) {
-        const { done, value } = await reader.read();
+      const until = Date.now() + 8000;
+      while (bytes < MAX_PAGE_BYTES && Date.now() < until) {
+        const { done, value } = await withDeadline(() => reader.read(), Math.max(1, until - Date.now())).catch(() => ({ done: true as const, value: undefined }));
         if (done) break;
         bytes += value.byteLength;
         html += decoder.decode(value, { stream: true });

@@ -8,7 +8,7 @@ import { isPaused } from "../lib/settings";
 import { nextUtcMidnight, utcDay } from "../lib/time";
 
 /** Quotas with a working feature behind them. A kind is listed here when its feature ships. */
-export const LIVE_QUOTAS: QuotaKind[] = ["messages", "tasks"];
+export const LIVE_QUOTAS: QuotaKind[] = ["messages", "research", "tasks"];
 
 export const status = new Hono<AppEnv>();
 
@@ -21,7 +21,8 @@ status.get("/status", async (c) => {
   const quotas: QuotaMeter[] = [];
   for (const kind of LIVE_QUOTAS) {
     const [own] = quotaChecks(requester, kind, config.limits);
-    if (!own) continue;
+    // A feature this person cannot use at all (limit 0, e.g. research for guests) is not shown as a meter.
+    if (!own || own.limit <= 0) continue;
     const used = (await usedToday(c.env.DB, own.subject, day)).get(kind) ?? 0;
     quotas.push({ kind, label: QUOTA_LABELS[kind], used, limit: own.limit, remaining: Math.max(0, own.limit - used) });
   }

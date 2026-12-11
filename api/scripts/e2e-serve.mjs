@@ -38,8 +38,10 @@ const vars = {
   OPENROUTER_API_KEY: providerKey("OPENROUTER_API_KEY"),
   TAVILY_API_KEY: providerKey("TAVILY_API_KEY"),
   ADMIN_EMAILS: "admin-e2e@example.test",
-  // Tiny numbers so tests cannot spend real money: 5 cents a day, 4 messages per person.
-  TEST_LIMITS: JSON.stringify({ aiBudgetUsdPerDay: 0.05, user: { messagesPerDay: 4 } }),
+  // Small numbers so tests cannot spend much: 15 cents a day (one research report fits), 4 messages per person.
+  TEST_LIMITS: JSON.stringify({ aiBudgetUsdPerDay: 0.15, user: { messagesPerDay: 4 } }),
+  // Research tests read the Worker's own test pages (/api/dev/fixtures/…), which are not public.
+  TEST_FETCH_HOSTS: origin.replace(/^http:\/\//, ""),
 };
 
 mkdirSync("../web/out", { recursive: true });
