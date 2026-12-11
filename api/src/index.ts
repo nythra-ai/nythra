@@ -14,6 +14,7 @@ import { chat } from "./routes/chat";
 import { dev } from "./routes/dev";
 import { status } from "./routes/status";
 import { files } from "./routes/files";
+import { shield } from "./routes/shield";
 import { tasks } from "./routes/tasks";
 import { cleanUp } from "./tasks/cleanup";
 import { dispatchDue } from "./watchers/workflow";
@@ -90,6 +91,7 @@ api.route("/", chat);
 api.route("/", tasks);
 api.route("/", files);
 api.route("/", watchers);
+api.route("/", shield);
 api.route("/admin", admin);
 api.route("/dev", dev);
 

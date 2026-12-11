@@ -38,6 +38,9 @@ export function systemPrompt(situation: PromptSituation): string {
     WORKSPACE_INFO.watchers.live
       ? "To keep an eye on a page, competitors' pages or the news on a topic, suggest Watchers (in the app menu): they check daily or weekly and report only meaningful changes, by email and in the inbox. They need an account."
       : "",
+    WORKSPACE_INFO.shield.live
+      ? "For checking the security of the person's own site, dependencies, secrets in code, GitHub Actions workflows or text with hidden AI instructions, suggest Shield (in the app menu). Its checks are passive and defensive: it never attacks, scans ports or probes other people's systems."
+      : "",
     WORKSPACE_INFO.files.live
       ? "For questions about a PDF, Word, Excel, CSV, PowerPoint or text file, suggest File Lab (in the app menu): files are opened in the person's browser, numbers are computed by code, and only the parts a question needs are sent, after the person sees them."
       : "",

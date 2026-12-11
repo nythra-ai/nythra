@@ -1,0 +1,113 @@
+/**
+ * Shield reports (phase 09): findings with evidence, impact, fix and standard references, and the
+ * A–F grade. Shared by the API (Site Check, page scan) and the browser (dependencies, secrets,
+ * CI/CD, text scan), so every report is graded the same way. Pure.
+ */
+
+export type Severity = "critical" | "high" | "medium" | "low" | "info";
+export type ShieldCheckKind = "site" | "dependencies" | "secrets" | "cicd" | "injection";
+
+export type Reference = { label: string; url: string };
+
+export type Finding = {
+  id: string;
+  title: string;
+  severity: Severity;
+  /** The real header, line or value the finding is based on. */
+  evidence: string;
+  impact: string;
+  fix: string;
+  refs: Reference[];
+};
+
+export type ShieldReport = {
+  kind: ShieldCheckKind;
+  /** What was checked: a URL, a file name, "pasted text". */
+  target: string;
+  checkedAt: string;
+  findings: Finding[];
+  /** Things checked and found fine, so the report shows what was looked at. */
+  passed: string[];
+  notes: string[];
+  score: number;
+  grade: Grade;
+};
+
+export type Grade = "A" | "B" | "C" | "D" | "F";
+
+/** Points taken off per finding. Info findings cost nothing. */
+export const SEVERITY_PENALTY: Record<Severity, number> = { critical: 40, high: 20, medium: 10, low: 4, info: 0 };
+
+export const SEVERITY_ORDER: Severity[] = ["critical", "high", "medium", "low", "info"];
+
+/** The grade from the score: A ≥ 90, B ≥ 80, C ≥ 65, D ≥ 50, F below. Any critical finding caps the grade at D. */
+export const GRADE_RULES = "Score = 100 minus 40 per critical, 20 per high, 10 per medium and 4 per low finding (info costs nothing), never below 0. A = 90 or more, B = 80 or more, C = 65 or more, D = 50 or more, F = below 50. A critical finding means the grade is at most D.";
+
+export function scoreOf(findings: Finding[]): { score: number; grade: Grade } {
+  const score = Math.max(0, 100 - findings.reduce((sum, finding) => sum + SEVERITY_PENALTY[finding.severity], 0));
+  let grade: Grade = score >= 90 ? "A" : score >= 80 ? "B" : score >= 65 ? "C" : score >= 50 ? "D" : "F";
+  if (findings.some((finding) => finding.severity === "critical") && grade !== "F") grade = "D";
+  return { score, grade };
+}
+
+export function buildReport(kind: ShieldCheckKind, target: string, findings: Finding[], passed: string[], notes: string[] = []): ShieldReport {
+  const sorted = [...findings].sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity));
+  return { kind, target, checkedAt: new Date().toISOString(), findings: sorted, passed, notes, ...scoreOf(sorted) };
+}
+
+const cwe = (id: number, name: string): Reference => ({ label: `CWE-${id}: ${name}`, url: `https://cwe.mitre.org/data/definitions/${id}.html` });
+const owasp = (code: string, name: string, slug: string): Reference => ({ label: `OWASP Top 10 ${code} ${name}`, url: `https://owasp.org/Top10/${slug}/` });
+const attack = (id: string, name: string): Reference => ({ label: `MITRE ATT&CK ${id}: ${name}`, url: `https://attack.mitre.org/techniques/${id.replace(".", "/")}/` });
+const cicd = (id: number, name: string, slug: string): Reference => ({
+  label: `OWASP CI/CD Top 10 CICD-SEC-${id}: ${name}`,
+  url: `https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-${String(id).padStart(2, "0")}-${slug}`,
+});
+
+/** The references used by Shield's checks, in one place. */
+export const REFS = {
+  misconfiguration: owasp("A05:2021", "Security Misconfiguration", "A05_2021-Security_Misconfiguration"),
+  crypto: owasp("A02:2021", "Cryptographic Failures", "A02_2021-Cryptographic_Failures"),
+  accessControl: owasp("A01:2021", "Broken Access Control", "A01_2021-Broken_Access_Control"),
+  outdated: owasp("A06:2021", "Vulnerable and Outdated Components", "A06_2021-Vulnerable_and_Outdated_Components"),
+  integrity: owasp("A08:2021", "Software and Data Integrity Failures", "A08_2021-Software_and_Data_Integrity_Failures"),
+  authFailures: owasp("A07:2021", "Identification and Authentication Failures", "A07_2021-Identification_and_Authentication_Failures"),
+  llmInjection: { label: "OWASP Top 10 for LLM Applications LLM01:2025 Prompt Injection", url: "https://genai.owasp.org/llmrisk/llm01-prompt-injection/" },
+  cwe200: cwe(200, "Exposure of Sensitive Information to an Unauthorized Actor"),
+  cwe250: cwe(250, "Execution with Unnecessary Privileges"),
+  cwe290: cwe(290, "Authentication Bypass by Spoofing"),
+  cwe319: cwe(319, "Cleartext Transmission of Sensitive Information"),
+  cwe532: cwe(532, "Insertion of Sensitive Information into Log File"),
+  cwe614: cwe(614, "Sensitive Cookie in HTTPS Session Without 'Secure' Attribute"),
+  cwe693: cwe(693, "Protection Mechanism Failure"),
+  cwe78: cwe(78, "Improper Neutralization of Special Elements used in an OS Command"),
+  cwe798: cwe(798, "Use of Hard-coded Credentials"),
+  cwe829: cwe(829, "Inclusion of Functionality from Untrusted Control Sphere"),
+  cwe1004: cwe(1004, "Sensitive Cookie Without 'HttpOnly' Flag"),
+  cwe1021: cwe(1021, "Improper Restriction of Rendered UI Layers or Frames"),
+  cwe1275: cwe(1275, "Sensitive Cookie with Improper SameSite Attribute"),
+  cwe1357: cwe(1357, "Reliance on Insufficiently Trustworthy Component"),
+  cwe1395: cwe(1395, "Dependency on Vulnerable Third-Party Component"),
+  cwe1427: cwe(1427, "Improper Neutralization of Input Used for LLM Prompting"),
+  aitm: attack("T1557", "Adversary-in-the-Middle"),
+  cookieTheft: attack("T1539", "Steal Web Session Cookie"),
+  phishing: attack("T1566", "Phishing"),
+  hostInfo: attack("T1592", "Gather Victim Host Information"),
+  driveBy: attack("T1189", "Drive-by Compromise"),
+  supplyDeps: attack("T1195.001", "Compromise Software Dependencies and Development Tools"),
+  supplyChain: attack("T1195.002", "Compromise Software Supply Chain"),
+  unixShell: attack("T1059.004", "Command and Scripting Interpreter: Unix Shell"),
+  credsInFiles: attack("T1552.001", "Unsecured Credentials: Credentials In Files"),
+  cicdDependencyChain: cicd(3, "Dependency Chain Abuse", "Dependency-Chain-Abuse"),
+  cicdPoisonedPipeline: cicd(4, "Poisoned Pipeline Execution (PPE)", "Poisoned-Pipeline-Execution"),
+  cicdPbac: cicd(5, "Insufficient Pipeline-Based Access Controls", "Insufficient-PBAC"),
+  cicdCredentials: cicd(6, "Insufficient Credential Hygiene", "Insufficient-Credential-Hygiene"),
+  securityTxt: { label: "RFC 9116: A File Format to Aid in Security Vulnerability Disclosure", url: "https://www.rfc-editor.org/rfc/rfc9116" },
+  dmarc: { label: "RFC 7489: DMARC", url: "https://www.rfc-editor.org/rfc/rfc7489" },
+  spf: { label: "RFC 7208: SPF", url: "https://www.rfc-editor.org/rfc/rfc7208" },
+} satisfies Record<string, Reference>;
+
+/** Hides a secret, keeping just enough to recognize it ("ghp_…7Qx"). Secrets are never shown whole. */
+export function maskSecret(value: string): string {
+  if (value.length <= 8) return "•".repeat(value.length);
+  return `${value.slice(0, 4)}…${value.slice(-3)}`;
+}

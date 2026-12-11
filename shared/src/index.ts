@@ -84,3 +84,8 @@ export type {
   WatcherTargetChange,
   WatchersResponse,
 } from "./watchers";
+export { FINDING_LABELS, asData, escapeWrapper, looksLikeInstructions, shieldText, stripInvisible } from "./sanitize";
+export type { ShieldFinding, ShieldFindingKind, ShieldResult } from "./sanitize";
+export { GRADE_RULES, REFS, SEVERITY_ORDER, SEVERITY_PENALTY, buildReport, maskSecret, scoreOf } from "./shield";
+export type { Finding, Grade, Reference, Severity, ShieldCheckKind, ShieldReport } from "./shield";
+export { injectionReport } from "./shield-injection";

@@ -8,7 +8,7 @@ import { isPaused } from "../lib/settings";
 import { nextUtcMidnight, utcDay } from "../lib/time";
 
 /** Quotas with a working feature behind them. A kind is listed here when its feature ships. */
-export const LIVE_QUOTAS: QuotaKind[] = ["messages", "research", "uploads", "tasks"];
+export const LIVE_QUOTAS: QuotaKind[] = ["messages", "research", "uploads", "shieldChecks", "tasks"];
 
 export const status = new Hono<AppEnv>();
 

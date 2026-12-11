@@ -1,0 +1,18 @@
+# A deliberately unsafe GitHub Actions workflow, for Nythra's Shield tests. Do not use.
+name: label-and-build
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+permissions: write-all
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: example-org/setup-tool@main
+      - name: Say thanks
+        run: echo "Thanks for ${{ github.event.pull_request.title }}"
+      - name: Debug token
+        run: echo ${{ secrets.DEPLOY_TOKEN }} | base64

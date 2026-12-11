@@ -265,7 +265,7 @@ export const STEPS = [
 export const LAB_LINE = "Beneath the surface, you will decide what is kept.";
 export const PRIVACY_POINTS = [
   "Files are opened and counted in your browser. Only what a task needs is sent to the AI model.",
-  "Secret leak checks will run entirely in your browser and will never be stored.",
+  "Secret leak checks run entirely in your browser and are never stored.",
   "You will be able to delete all your data, or log out of every device, in one click.",
 ];
 
