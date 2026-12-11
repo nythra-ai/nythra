@@ -17,9 +17,10 @@ const port = Number(process.env.TEST_SITE_PORT ?? 8790);
 const BAD_PORT = port + 1;
 const PAGE = "<!doctype html><html><head><title>Header test page</title></head><body><main><p>A page for Nythra's Shield tests.</p></main></body></html>";
 
-// The second site: everything a Site Check should complain about.
+// The second site: everything a Site Check should complain about. Hits are counted as ":8791/path".
 createServer((request, response) => {
   const path = new URL(request.url ?? "/", `http://127.0.0.1:${BAD_PORT}`).pathname;
+  hits.set(`:${BAD_PORT}${path}`, (hits.get(`:${BAD_PORT}${path}`) ?? 0) + 1);
   if (path === "/headers/bad" || path === "/") {
     response.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
@@ -29,6 +30,19 @@ createServer((request, response) => {
       "Set-Cookie": "session=abc123def456; Path=/",
     });
     return response.end(PAGE);
+  }
+  if (path === "/robots.txt") {
+    response.writeHead(200, { "Content-Type": "text/plain" });
+    return response.end("User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n");
+  }
+  if (path === "/seo/bad") {
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return response.end(`<!doctype html><html><head>
+<script type="application/ld+json">{ "@context": "https://schema.org", "@type": "Organization", name: broken }</script>
+<script src="/app.js"></script></head>
+<body><noscript>You need to enable JavaScript to run this app.</noscript>
+<h1>Welcome</h1><h1>Also welcome</h1><h4>Skipped levels</h4>
+<img src="/hero.png"><div id="root"></div></body></html>`);
   }
   response.writeHead(404, { "Content-Type": "text/plain" });
   response.end("Not found");

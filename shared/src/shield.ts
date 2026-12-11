@@ -5,7 +5,7 @@
  */
 
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
-export type ShieldCheckKind = "site" | "dependencies" | "secrets" | "cicd" | "injection";
+export type ShieldCheckKind = "site" | "dependencies" | "secrets" | "cicd" | "injection" | "visibility";
 
 export type Reference = { label: string; url: string };
 
@@ -101,6 +101,22 @@ export const REFS = {
   cicdPoisonedPipeline: cicd(4, "Poisoned Pipeline Execution (PPE)", "Poisoned-Pipeline-Execution"),
   cicdPbac: cicd(5, "Insufficient Pipeline-Based Access Controls", "Insufficient-PBAC"),
   cicdCredentials: cicd(6, "Insufficient Credential Hygiene", "Insufficient-Credential-Hygiene"),
+  seoTitle: { label: "Google Search Central: title links", url: "https://developers.google.com/search/docs/appearance/title-link" },
+  seoSnippet: { label: "Google Search Central: meta description and snippets", url: "https://developers.google.com/search/docs/appearance/snippet" },
+  seoCanonical: { label: "Google Search Central: canonical URLs", url: "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls" },
+  seoRobots: { label: "Google Search Central: robots.txt", url: "https://developers.google.com/search/docs/crawling-indexing/robots/intro" },
+  seoMetaRobots: { label: "Google Search Central: robots meta tag", url: "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag" },
+  seoSitemap: { label: "Google Search Central: sitemaps", url: "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview" },
+  seoImages: { label: "Google Search Central: image SEO (alt text)", url: "https://developers.google.com/search/docs/appearance/google-images" },
+  seoHreflang: { label: "Google Search Central: localized versions (hreflang)", url: "https://developers.google.com/search/docs/specialty/international/localized-versions" },
+  seoJavascript: { label: "Google Search Central: JavaScript SEO basics", url: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics" },
+  seoStructured: { label: "Google Search Central: structured data", url: "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data" },
+  seoMobile: { label: "Google Search Central: mobile-first indexing", url: "https://developers.google.com/search/docs/crawling-indexing/mobile/mobile-sites-mobile-first-indexing" },
+  seoRedirects: { label: "Google Search Central: redirects", url: "https://developers.google.com/search/docs/crawling-indexing/301-redirects" },
+  openGraph: { label: "The Open Graph protocol", url: "https://ogp.me/" },
+  schemaOrg: { label: "Schema.org", url: "https://schema.org/" },
+  llmsTxt: { label: "llms.txt proposal", url: "https://llmstxt.org/" },
+  webVitals: { label: "web.dev: Core Web Vitals", url: "https://web.dev/articles/vitals" },
   securityTxt: { label: "RFC 9116: A File Format to Aid in Security Vulnerability Disclosure", url: "https://www.rfc-editor.org/rfc/rfc9116" },
   dmarc: { label: "RFC 7489: DMARC", url: "https://www.rfc-editor.org/rfc/rfc7489" },
   spf: { label: "RFC 7208: SPF", url: "https://www.rfc-editor.org/rfc/rfc7208" },

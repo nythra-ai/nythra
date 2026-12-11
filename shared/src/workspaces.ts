@@ -11,7 +11,7 @@ export const WORKSPACE_INFO: Record<WorkspaceId, { name: string; live: boolean }
   watchers: { name: "Watchers", live: true },
   shield: { name: "Shield", live: true },
   studio: { name: "Studio", live: false },
-  visibility: { name: "Visibility Check", live: false },
+  visibility: { name: "Visibility Check", live: true },
 };
 
 export function isWorkspaceId(value: unknown): value is WorkspaceId {

@@ -66,7 +66,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 
 /** Waits until this host was last asked at least a second ago, then claims the slot. */
-async function politeSlot(db: D1Database, host: string, now: () => number) {
+export async function politeSlot(db: D1Database, host: string, now: () => number) {
   for (let attempt = 0; attempt < 8; attempt++) {
     const at = now();
     const claimed = await db
@@ -85,7 +85,7 @@ async function politeSlot(db: D1Database, host: string, now: () => number) {
 }
 
 /** robots.txt for an origin, from the day cache or the site. Unreachable or 5xx: treated as "disallow all". */
-async function robotsFor(options: FetchOptions, origin: string, host: string): Promise<string> {
+export async function robotsFor(options: Pick<FetchOptions, "db" | "now">, origin: string, host: string): Promise<string> {
   const { db } = options;
   const now = (options.now ?? Date.now)();
   const cached = await db.prepare("SELECT body, fetched_at FROM robots_cache WHERE host = ?1").bind(origin).first<{ body: string; fetched_at: number }>();

@@ -7,4 +7,4 @@ export const SITE_URL = (process.env.SITE_URL ?? "http://localhost:3210").replac
 
 export const SITE_NAME = "Nythra";
 export const SITE_DESCRIPTION =
-  "Nythra is an AI agent in the making. It will research with sources, read your files, watch the web and check what you build. You approve the plan; it will follow through.";
+  "Nythra is an AI agent that does the work: research with sources, your files read in your browser, watchers on the web and checks on what you build.";

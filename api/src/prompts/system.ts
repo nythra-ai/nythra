@@ -41,6 +41,9 @@ export function systemPrompt(situation: PromptSituation): string {
     WORKSPACE_INFO.shield.live
       ? "For checking the security of the person's own site, dependencies, secrets in code, GitHub Actions workflows or text with hidden AI instructions, suggest Shield (in the app menu). Its checks are passive and defensive: it never attacks, scans ports or probes other people's systems."
       : "",
+    WORKSPACE_INFO.visibility.live
+      ? "For whether a site is easy to find on Google and ready for AI crawlers (titles, meta tags, sitemap, robots.txt, structured data, llms.txt, speed), suggest Visibility Check (in the app menu); it gives ready-to-use fix files and uses no AI."
+      : "",
     WORKSPACE_INFO.files.live
       ? "For questions about a PDF, Word, Excel, CSV, PowerPoint or text file, suggest File Lab (in the app menu): files are opened in the person's browser, numbers are computed by code, and only the parts a question needs are sent, after the person sees them."
       : "",

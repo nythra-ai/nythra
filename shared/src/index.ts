@@ -89,3 +89,5 @@ export type { ShieldFinding, ShieldFindingKind, ShieldResult } from "./sanitize"
 export { GRADE_RULES, REFS, SEVERITY_ORDER, SEVERITY_PENALTY, buildReport, maskSecret, scoreOf } from "./shield";
 export type { Finding, Grade, Reference, Severity, ShieldCheckKind, ShieldReport } from "./shield";
 export { injectionReport } from "./shield-injection";
+export { AI_BOTS } from "./visibility";
+export type { AiBotAccess, FixFile, SchemaItem, Speed, SpeedMetric, VisibilityReport } from "./visibility";

@@ -14,6 +14,7 @@ const KIND_TITLE: Record<ShieldReport["kind"], string> = {
   secrets: "Secret Leak Check",
   cicd: "CI/CD Check",
   injection: "Prompt Injection Scan",
+  visibility: "Visibility Check",
 };
 
 /** A Shield report: grade, findings with evidence, fix and references, what passed, PDF, and help in chat. */

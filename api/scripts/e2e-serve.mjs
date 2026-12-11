@@ -37,6 +37,7 @@ const vars = {
   // Real providers, so tests see real models, real costs and real search results.
   OPENROUTER_API_KEY: providerKey("OPENROUTER_API_KEY"),
   TAVILY_API_KEY: providerKey("TAVILY_API_KEY"),
+  GOOGLE_API_KEY: providerKey("GOOGLE_API_KEY"),
   ADMIN_EMAILS: "admin-e2e@example.test",
   // Small numbers so tests cannot spend much: 15 cents a day (one research report fits), 4 messages per person.
   TEST_LIMITS: JSON.stringify({ aiBudgetUsdPerDay: 0.15, user: { messagesPerDay: 4 } }),

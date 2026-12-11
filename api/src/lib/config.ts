@@ -38,6 +38,8 @@ export type Secrets = {
   TAVILY_API_KEY?: string;
   /** Comma-separated emails allowed into /app/admin. Kept secret: it names people. */
   ADMIN_EMAILS?: string;
+  /** Google API key for PageSpeed Insights and the Chrome UX Report (Visibility Check speed). */
+  GOOGLE_API_KEY?: string;
 };
 
 /** Plain variables, from `vars` in wrangler.jsonc, overridable in `.dev.vars`. */
@@ -73,6 +75,7 @@ export type Config = {
   google: { clientId: string; clientSecret: string } | null;
   openRouterKey: string | null;
   tavilyKey: string | null;
+  googleApiKey: string | null;
   adminEmails: string[];
   limits: Limits;
 };
@@ -123,6 +126,7 @@ export function readConfig(env: Vars & Secrets): Config {
     google: clientId && clientSecret ? { clientId, clientSecret } : null,
     openRouterKey: clean(env.OPENROUTER_API_KEY),
     tavilyKey: clean(env.TAVILY_API_KEY),
+    googleApiKey: clean(env.GOOGLE_API_KEY),
     adminEmails: (env.ADMIN_EMAILS ?? "")
       .split(",")
       .map((email) => email.trim().toLowerCase())

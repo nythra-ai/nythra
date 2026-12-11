@@ -16,6 +16,8 @@ export type Visit = {
   /** Header names in lower case. */
   headers: Record<string, string>;
   setCookies: string[];
+  /** The page's HTML, when it was asked for. */
+  body?: string;
 };
 export type Analysis = { findings: Finding[]; passed: string[]; notes: string[] };
 

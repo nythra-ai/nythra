@@ -15,7 +15,13 @@ export const SITE_CHECK_AGENT = "NythraBot/1.0 (+passive site check requested by
 const MAX_REDIRECTS = 5;
 const DKIM_SELECTORS = ["default", "google", "selector1", "selector2", "k1", "s1", "mail", "dkim"];
 
-export type VisitOptions = { testHosts: string[]; permissions: TaskPermissions };
+export type VisitOptions = {
+  testHosts: string[];
+  permissions: TaskPermissions;
+  /** Also read the final page's HTML (up to 1 MB), for Visibility Check. */
+  withBody?: boolean;
+  agent?: string;
+};
 
 /** One visit: GET, following up to five redirects, each hop checked against the person's permissions. */
 export async function visit(start: string, options: VisitOptions): Promise<Visit | { error: string }> {
@@ -29,7 +35,7 @@ export async function visit(start: string, options: VisitOptions): Promise<Visit
     let response: Response;
     try {
       response = await withDeadline(
-        (signal) => fetch(target.url, { redirect: "manual", signal, headers: { "User-Agent": SITE_CHECK_AGENT, Accept: "text/html,*/*;q=0.8" } }),
+        (signal) => fetch(target.url, { redirect: "manual", signal, headers: { "User-Agent": options.agent ?? SITE_CHECK_AGENT, Accept: "text/html,*/*;q=0.8" } }),
         10_000,
       );
     } catch {
@@ -47,8 +53,30 @@ export async function visit(start: string, options: VisitOptions): Promise<Visit
       if (name.toLowerCase() !== "set-cookie") headers[name.toLowerCase()] = value;
     });
     const setCookies = response.headers.getSetCookie();
-    await response.body?.cancel();
-    return { chain, finalUrl: target.url, status: response.status, headers, setCookies };
+    let body: string | undefined;
+    if (options.withBody && response.body) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let text = "";
+      let bytes = 0;
+      try {
+        await withDeadline(async () => {
+          while (bytes < 1024 * 1024) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            bytes += value.byteLength;
+            text += decoder.decode(value, { stream: true });
+          }
+        }, 10_000);
+      } catch {
+        // Keep what arrived in time.
+      }
+      await reader.cancel().catch(() => undefined);
+      body = text;
+    } else {
+      await response.body?.cancel();
+    }
+    return { chain, finalUrl: target.url, status: response.status, headers, setCookies, body };
   }
   return { error: "The site redirects too many times." };
 }
@@ -79,6 +107,11 @@ export async function siteCheck(input: string, options: VisitOptions): Promise<S
   const start = /^https?:\/\//i.test(input.trim()) ? input.trim() : `https://${input.trim()}`;
   const first = await visit(start, options);
   if ("error" in first) return first;
+  return securityReport(first, options);
+}
+
+/** The Shield part of a check, from a visit already made (Full Site Check reuses the same visit). */
+export async function securityReport(first: Visit, options: VisitOptions): Promise<ShieldReport> {
   const result: Analysis = { findings: [], passed: [], notes: [] };
 
   // The plain-HTTP address, to see whether it redirects to HTTPS.

@@ -33,6 +33,8 @@ export const LIMITS = {
     /** Background tasks a signed-in person can approve per day, and run at once. */
     tasksPerDay: 20,
     activeTasks: 3,
+    /** Visibility Checks per day (a Full Site Check also uses a Shield check). */
+    visibilityChecksPerDay: 5,
   },
   watchers: {
     /** Pages one watcher may follow (a competitor watcher follows several). */

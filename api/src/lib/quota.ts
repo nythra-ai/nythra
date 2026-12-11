@@ -15,6 +15,7 @@ export const QUOTA_LABELS: Record<QuotaKind, string> = {
   shieldChecks: "Shield checks",
   designReviews: "Design reviews",
   tasks: "Tasks",
+  visibilityChecks: "Visibility checks",
 };
 
 const USER_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
@@ -24,6 +25,7 @@ const USER_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
   shieldChecks: (l) => l.user.shieldChecksPerDay,
   designReviews: (l) => l.user.designReviewsPerDay,
   tasks: (l) => l.user.tasksPerDay,
+  visibilityChecks: (l) => l.user.visibilityChecksPerDay,
 };
 
 /** Guests may only send messages; everything else needs an account. */
@@ -34,6 +36,7 @@ const GUEST_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
   shieldChecks: () => 0,
   designReviews: () => 0,
   tasks: (l) => l.guest.tasksPerDay,
+  visibilityChecks: () => 0,
 };
 
 /** Per network, for guests: only messages and tasks are open to them. */
