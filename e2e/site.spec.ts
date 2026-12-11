@@ -27,7 +27,11 @@ test("the header has the logo home, Features, Docs and Open app", async ({ page 
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: "Features" })).toHaveAttribute("href", "#features");
   await expect(nav.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs");
-  await expect(nav.getByRole("link", { name: "Open app" })).toHaveAttribute("href", "/app/chat");
+  await expect(nav.getByRole("link", { name: "How it works" })).toHaveAttribute("href", "#how-it-works");
+  await expect(nav.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "#privacy");
+  await expect(nav.getByRole("link", { name: "Status" })).toHaveAttribute("href", "/status");
+  await expect(nav.getByRole("link", { name: "Limits" })).toHaveAttribute("href", "/limitations");
+  await expect(header.getByRole("link", { name: "Open app" })).toHaveAttribute("href", "/app/chat");
   await nav.getByRole("link", { name: "Docs" }).click();
   await expect(page).toHaveURL(/\/docs$/);
   await expect(page.getByRole("heading", { level: 1, name: "Getting started" })).toBeVisible();
@@ -56,6 +60,16 @@ test("the card in front opens its workspace page; a card to the side turns to th
   await clickFrontCard(page);
   await expect(page).toHaveURL(/\/features\/research-desk$/);
   await expect(page.getByRole("heading", { level: 1, name: "Research Desk" })).toBeVisible();
+});
+
+test("the header links glide to their scenes", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.waitForTimeout(1500);
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "How it works" }).click();
+  await expect(page.getByRole("heading", { name: "From a question to finished work" })).toBeInViewport({ timeout: 8000 });
+  await nav.getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("heading", { name: "Your work stays yours" })).toBeInViewport({ timeout: 8000 });
 });
 
 test("the workspace menu links to the page of the card in front", async ({ page }) => {

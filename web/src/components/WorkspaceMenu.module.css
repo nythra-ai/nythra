@@ -120,8 +120,9 @@
   outline: none;
 }
 
+/* On phones the card in front shows its own "Explore" label, so the menu stays short. */
 @media (max-width: 760px) {
   .more {
-    margin-top: 8px;
+    display: none;
   }
 }

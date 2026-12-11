@@ -154,6 +154,14 @@
   padding-top: 120vh;
 }
 
+.anchorLab {
+  position: absolute;
+  top: 60vh;
+  left: 0;
+  width: 1px;
+  height: 1px;
+}
+
 .anchor {
   position: absolute;
   top: 100vh;

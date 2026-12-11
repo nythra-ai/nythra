@@ -105,6 +105,8 @@ export default function Home() {
 
         {/* Scene 4: down the cables into the engine room, where the crystals form the drop. */}
         <section className={styles.engine} aria-labelledby="engine-title">
+          {/* Where "How it works" in the header lands: the engine room with its four steps in view. */}
+          <span id="how-it-works" className={styles.anchor} aria-hidden="true" />
           <div className={styles.engineCopy}>
             <h2 id="engine-title">{STEPS_TITLE}</h2>
             <ol>
@@ -117,6 +119,7 @@ export default function Home() {
 
         {/* Scene 5: through the floor to the sea bed, where a glass bubble keeps the drop: privacy. */}
         <section className={styles.lab} aria-labelledby="lab-title">
+          <span id="privacy" className={styles.anchorLab} aria-hidden="true" />
           <div className={`${styles.engineCopy} ${styles.labCopy}`}>
             <h2 id="lab-title">Your work stays yours</h2>
             <p>{LAB_LINE}</p>
