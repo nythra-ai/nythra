@@ -18,6 +18,7 @@ import { fail, readJson } from "../lib/http";
 import type { ChatMessage } from "../lib/openrouter";
 import { utcDay } from "../lib/time";
 import { contextBlock, systemPrompt } from "../prompts/system";
+import { shieldText } from "../shield/sanitize";
 
 export const chat = new Hono<AppEnv>();
 
@@ -46,8 +47,10 @@ export function parseContext(value: unknown): ChatContext | null | "invalid" {
   for (const item of raw.items as unknown[]) {
     const entry = item as { label?: unknown; body?: unknown } | null;
     const label = cleanText(entry?.label, 120);
-    const body = cleanText(entry?.body, CHAT_LIMITS.contextChars);
-    if (!label || !body) return "invalid";
+    const raw = cleanText(entry?.body, CHAT_LIMITS.contextChars);
+    if (!label || !raw) return "invalid";
+    // Attached material comes from outside (a page, a file): it goes through the shield first.
+    const body = shieldText(raw).text || "(Nothing was left after hidden instructions were removed.)";
     total += label.length + body.length;
     items.push({ label, body });
   }

@@ -66,3 +66,5 @@ export type {
   SignInMethod,
   StatusResponse,
 } from "./api";
+export { keyWords, normalize, numbersIn, paragraphs, selectPassages, tokenSpans, tokens } from "./text";
+export type { Passage, SourceText, TokenSpan } from "./text";

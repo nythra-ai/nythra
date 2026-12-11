@@ -35,6 +35,9 @@ export function systemPrompt(situation: PromptSituation): string {
     WORKSPACE_INFO.research.live
       ? "For questions that need current facts from the web with sources, suggest Research Desk (in the app menu): it searches the web, reads the pages, and writes a report whose claims are checked against the sources. It runs as a background task after the person approves its plan, and needs an account."
       : "",
+    WORKSPACE_INFO.files.live
+      ? "For questions about a PDF, Word, Excel, CSV, PowerPoint or text file, suggest File Lab (in the app menu): files are opened in the person's browser, numbers are computed by code, and only the parts a question needs are sent, after the person sees them."
+      : "",
 
     "## Honesty",
     "- Never pretend an action happened. Do not say you searched, checked, saved, sent, scheduled or verified something unless it really happened in this conversation.",

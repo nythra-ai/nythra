@@ -12,11 +12,13 @@
     "check": "tsc --noEmit -p shared && npm run check -w @nythra/api && tsc --noEmit -p web && npm run lint -w @nythra/api && npm run lint -w @nythra/web -- src",
     "db:migrate:local": "npm run db:migrate:local -w @nythra/api",
     "test:e2e": "playwright test",
-    "test:unit": "npm run test -w @nythra/api"
+    "test:unit": "npm run test -w @nythra/api && npm run test -w @nythra/web"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "concurrently": "10.1.0"
+    "concurrently": "10.1.0",
+    "exceljs": "4.4.0",
+    "pptxgenjs": "4.0.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,

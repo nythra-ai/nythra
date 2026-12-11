@@ -1,0 +1,7 @@
+Field notes, plain text (example file)
+
+Invented example text for Nythra's automated tests.
+
+The pond in the east garden is 14 metres across.
+
+Bees visited the lavender most in the afternoon.

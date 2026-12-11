@@ -166,7 +166,7 @@ export const WORKSPACES: Workspace[] = [
   },
   {
     name: "File Lab",
-    line: "PDF, Word, Excel and slides, read in your browser. Numbers will be computed, not guessed.",
+    line: "PDF, Word, Excel and slides, read in your browser. Numbers are computed, not guessed.",
     palette: [[0.05, 0.02, 0.08], [0.45, 0.28, 0.06], [0.32, 0.24, 0.55]],
     pattern: 1,
   },
@@ -264,7 +264,7 @@ export const STEPS = [
 /** Scene 5 (under water): privacy, "beneath the surface". */
 export const LAB_LINE = "Beneath the surface, you will decide what is kept.";
 export const PRIVACY_POINTS = [
-  "Files will be opened and counted in your browser. Only what a task needs will be sent to the AI model.",
+  "Files are opened and counted in your browser. Only what a task needs is sent to the AI model.",
   "Secret leak checks will run entirely in your browser and will never be stored.",
   "You will be able to delete all your data, or log out of every device, in one click.",
 ];

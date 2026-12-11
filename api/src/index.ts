@@ -13,6 +13,7 @@ import { auth } from "./routes/auth";
 import { chat } from "./routes/chat";
 import { dev } from "./routes/dev";
 import { status } from "./routes/status";
+import { files } from "./routes/files";
 import { tasks } from "./routes/tasks";
 import { cleanUp } from "./tasks/cleanup";
 
@@ -84,6 +85,7 @@ api.route("/", account);
 api.route("/", status);
 api.route("/", chat);
 api.route("/", tasks);
+api.route("/", files);
 api.route("/admin", admin);
 api.route("/dev", dev);
 

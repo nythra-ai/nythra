@@ -128,12 +128,11 @@ test("the quota holds under parallel requests and says when it resets", async ({
     new RegExp(`^You have used all ${USER_MESSAGES} messages for today\\. It resets at 00:00 UTC`),
   );
   const status = await (await admin.request.get("/api/status")).json();
-  expect(status.quotas).toEqual([
-    { kind: "messages", label: "Messages", used: USER_MESSAGES, limit: USER_MESSAGES, remaining: 0 },
-    // Research and tasks have their own allowances: used-up messages do not touch them.
-    { kind: "research", label: "Research runs", used: 0, limit: 5, remaining: 5 },
-    { kind: "tasks", label: "Tasks", used: 0, limit: 20, remaining: 20 },
-  ]);
+  const [messages, ...others] = status.quotas as { kind: string; limit: number; remaining: number }[];
+  expect(messages).toEqual({ kind: "messages", label: "Messages", used: USER_MESSAGES, limit: USER_MESSAGES, remaining: 0 });
+  // Every other allowance (research, uploads, tasks…) has its own counter: used-up messages do not touch them.
+  expect(others.length).toBeGreaterThan(0);
+  for (const meter of others) expect(meter.remaining, meter.kind).toBe(meter.limit);
 
   const page = await admin.newPage();
   await page.goto("/app/admin");
