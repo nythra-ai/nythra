@@ -24,11 +24,20 @@ test("the workspace menu turns the carousel to the chosen card", async ({ page }
   await expect(current).toHaveText(/Shield/, { timeout: 8000 });
 });
 
-test("EARLY ACCESS leads to the closing, and Back to the top returns", async ({ page }) => {
+test("EARLY ACCESS opens the app", async ({ page }) => {
   await page.waitForTimeout(1500);
   await page.getByRole("link", { name: "EARLY ACCESS" }).click();
+  await expect(page).toHaveURL(/\/app\/chat$/);
+});
+
+test("the closing links to the app, Status and Limitations, and Back to the top returns", async ({ page }) => {
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(page.getByRole("heading", { name: "Nythra is still being built" })).toBeInViewport({ timeout: 8000 });
   expect(await progress(page)).toBeGreaterThan(12);
+  await expect(page.getByRole("link", { name: "Start talking" })).toHaveAttribute("href", "/app/chat");
+  await expect(page.getByRole("link", { name: "Status" })).toHaveAttribute("href", "/status");
+  await expect(page.getByRole("link", { name: "All limitations" })).toHaveAttribute("href", "/limitations");
 
   await page.getByRole("button", { name: "Back to the top" }).click();
   await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 8000 }).toBe(0);

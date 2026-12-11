@@ -206,13 +206,16 @@ test("Pause stops paid calls at once and everyone sees it", async ({ browser }) 
   await expect(guest.getByTestId("banner-paused")).toContainText("Nythra is paused by its operator.");
   await guest.close();
 
-  await page.getByRole("button", { name: "Unpause" }).click();
+  // One admin cannot unpause alone (phase 12: two guardians must approve; tested in guardian.spec.ts).
+  await expect(page.getByRole("button", { name: "Unpause" })).toHaveCount(0);
+  await expect(page.getByTestId("propose-unpause")).toHaveAttribute("href", "/app/guardian");
+  expect((await admin.request.post("/api/admin/pause", { headers: json, data: { paused: false } })).status()).toBe(403);
+  expect(d1<{ action: string }>("SELECT action FROM audit_log WHERE action LIKE 'admin.%' ORDER BY created_at DESC LIMIT 1")[0]!.action).toBe("admin.pause");
+  // Clean up for the next tests, as a guardian approval would.
+  d1("DELETE FROM settings WHERE key = 'paused'");
+  await page.reload();
   await expect(page.getByTestId("admin-state")).toHaveText("Running");
   await expect(page.getByTestId("banner-paused")).toHaveCount(0);
-  const actions = d1<{ action: string }>(
-    "SELECT action FROM audit_log WHERE action LIKE 'admin.%' ORDER BY created_at DESC LIMIT 2",
-  ).map((row) => row.action);
-  expect(actions).toEqual(["admin.unpause", "admin.pause"]);
   await admin.close();
 });
 

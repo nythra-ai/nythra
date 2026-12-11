@@ -76,6 +76,20 @@ export const LIMITS = {
     /** Google sign-in attempts one IP address can start per hour. */
     googleStartsPerIpPerHour: 30,
   },
+  library: {
+    /** Results one person can keep in the Library. */
+    itemsPerUser: 50,
+    /** Largest saved result, in bytes of JSON (kept small: saving and verifying must fit the Workers free CPU limit). */
+    maxItemBytes: 256 * 1024,
+  },
+  guardians: {
+    /** Guardian approvals a dangerous action needs. */
+    approvalsNeeded: 2,
+    /** Wait between the last approval and when the action may run, in hours. */
+    timelockHours: 24,
+    /** A proposal not approved within this many days expires. */
+    expireDays: 7,
+  },
   /** Largest file File Lab accepts, in bytes. */
   maxFileBytes: 10 * 1024 * 1024,
   /** Tavily credits per month, kept under the free 1,000 (basic search = 1, advanced = 2). */

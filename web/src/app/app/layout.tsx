@@ -40,6 +40,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Link href="/app/studio" className={styles.navLink} data-testid="nav-studio">
             Studio
           </Link>
+          <Link href="/app/library" className={styles.navLink} data-testid="nav-library">
+            Library
+          </Link>
           <Link href="/app/watchers" className={styles.navLink} data-testid="nav-watchers">
             Watchers
           </Link>

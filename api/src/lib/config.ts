@@ -38,6 +38,8 @@ export type Secrets = {
   TAVILY_API_KEY?: string;
   /** Comma-separated emails allowed into /app/admin. Kept secret: it names people. */
   ADMIN_EMAILS?: string;
+  /** Comma-separated emails of the guardians who approve dangerous admin actions (2 of 3). Secret: it names people. */
+  GUARDIAN_EMAILS?: string;
   /** Google API key for PageSpeed Insights and the Chrome UX Report (Visibility Check speed). */
   GOOGLE_API_KEY?: string;
 };
@@ -77,6 +79,7 @@ export type Config = {
   tavilyKey: string | null;
   googleApiKey: string | null;
   adminEmails: string[];
+  guardianEmails: string[];
   limits: Limits;
 };
 
@@ -131,6 +134,7 @@ export function readConfig(env: Vars & Secrets): Config {
       .split(",")
       .map((email) => email.trim().toLowerCase())
       .filter((email) => email.includes("@")),
+    guardianEmails: [...new Set((env.GUARDIAN_EMAILS ?? "").split(",").map((email) => email.trim().toLowerCase()).filter((email) => email.includes("@")))],
     limits,
   };
 }

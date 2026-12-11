@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import type { Seal } from "@nythra/shared";
+import { sealResult } from "../library/seal";
 import type { Context } from "hono";
 import type { QuotaKind, VisibilityReport } from "@nythra/shared";
 import type { AppEnv } from "../lib/app-env";
@@ -52,7 +54,7 @@ async function run(c: Context<AppEnv>, full: boolean) {
     for (const item of taken) await refundQuota(c.env.DB, item.kind, item.checks, utcDay());
     return fail(c, 422, report.error);
   }
-  return c.json<{ report: VisibilityReport }>({ report });
+  return c.json<{ report: VisibilityReport; seal: Seal }>({ report, seal: await sealResult(config.sessionSecret!, "visibility-report", report) });
 }
 
 visibility.post("/visibility/check", (c) => run(c, false));

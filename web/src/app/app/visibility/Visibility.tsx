@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { strToU8, zipSync } from "fflate";
-import type { FixFile, MeResponse, VisibilityReport } from "@nythra/shared";
+import type { FixFile, MeResponse, Seal, VisibilityReport } from "@nythra/shared";
+import { SaveToLibrary } from "@/components/SaveToLibrary";
 import { apiGet, apiSend } from "@/lib/api";
 import { download } from "@/lib/report-export";
 import { refreshStatus } from "@/lib/status";
@@ -17,6 +18,7 @@ export function Visibility() {
   const [busy, setBusy] = useState<"check" | "full" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<VisibilityReport | null>(null);
+  const [seal, setSeal] = useState<Seal | null>(null);
 
   useEffect(() => {
     apiGet<MeResponse>("/me").then((result) => setSignedIn(result.ok ? Boolean(result.data.user) : false));
@@ -26,10 +28,13 @@ export function Visibility() {
     setBusy(kind);
     setError(null);
     setReport(null);
-    const result = await apiSend<{ report: VisibilityReport }>("POST", `/visibility/${kind}`, { url, speed });
+    const result = await apiSend<{ report: VisibilityReport; seal: Seal }>("POST", `/visibility/${kind}`, { url, speed });
     setBusy(null);
     void refreshStatus();
-    if (result.ok) setReport(result.data.report);
+    if (result.ok) {
+      setReport(result.data.report);
+      setSeal(result.data.seal);
+    }
     else setError(result.error);
   }
 
@@ -84,12 +89,12 @@ export function Visibility() {
           )}
         </form>
       )}
-      {report && <VisibilityResult report={report} />}
+      {report && seal && <VisibilityResult report={report} seal={seal} />}
     </div>
   );
 }
 
-function VisibilityResult({ report }: { report: VisibilityReport }) {
+function VisibilityResult({ report, seal }: { report: VisibilityReport; seal: Seal }) {
   const files = report.fixKit;
   const zip = () => {
     const data = zipSync(Object.fromEntries(files.map((file) => [file.name, strToU8(file.content)])));
@@ -97,7 +102,7 @@ function VisibilityResult({ report }: { report: VisibilityReport }) {
   };
   return (
     <>
-      <ReportView report={report} />
+      <ReportView report={report} saveable={false} />
 
       <section className={styles.report} aria-label="Speed" data-testid="speed">
         <h2 className={styles.reportTitle}>Speed (mobile)</h2>
@@ -196,7 +201,11 @@ function VisibilityResult({ report }: { report: VisibilityReport }) {
         )}
       </section>
 
-      {report.security && <ReportView report={report.security} />}
+      {report.security && <ReportView report={report.security} saveable={false} />}
+      <section className={styles.report} aria-label="Save">
+        <h2 className={styles.reportTitle}>Keep or share this report</h2>
+        <SaveToLibrary request={() => ({ kind: "visibility-report", title: `${report.security ? "Full Site Check" : "Visibility Check"}: ${report.target}`, content: report, seal })} />
+      </section>
     </>
   );
 }

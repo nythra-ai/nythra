@@ -249,29 +249,29 @@ export const HERO_TITLE = ["THE AGENT", "THAT DOES", "THE WORK"];
 
 export const HERO_BODY = [
   "Research with sources. Files read in your browser. Watchers on the pages you care about. Checks on what you build.",
-  "You approve the plan; Nythra will follow through.",
+  "You approve the plan; Nythra follows through.",
 ];
 
 /** Scene 4 (engine room): how a task runs. */
 export const STEPS_TITLE = "From a question to finished work";
 export const STEPS = [
   "Ask in plain words, or drop in a file.",
-  "Nythra will draft a plan. Nothing will run until you approve it.",
-  "It will work in the background, with sources you can check.",
-  "You will get the result, and the trail of how it got there.",
+  "Nythra drafts a plan. Nothing runs until you approve it.",
+  "It works in the background, with sources you can check.",
+  "You get the result, and the trail of how it got there.",
 ];
 
 /** Scene 5 (under water): privacy, "beneath the surface". */
-export const LAB_LINE = "Beneath the surface, you will decide what is kept.";
+export const LAB_LINE = "Beneath the surface, you decide what is kept.";
 export const PRIVACY_POINTS = [
   "Files are opened and counted in your browser. Only what a task needs is sent to the AI model.",
   "Secret leak checks run entirely in your browser and are never stored.",
-  "You will be able to delete all your data, or log out of every device, in one click.",
+  "You can delete all your data, or log out of every device, in one click.",
 ];
 
 /** Scene 6 (closing): back at the pendant, an honest status instead of a sign-up form. */
 export const CLOSING_TITLE = "Nythra is still being built";
-export const CLOSING_LINE = "Early access opens when the first workspaces are ready, and it will be free to use.";
+export const CLOSING_LINE = "The six workspaces are open and free to use, within a daily limit. More is on the way.";
 
 /** Honest limits; shown quietly in the closing scene, near early access. */
 export const LIMITS = [

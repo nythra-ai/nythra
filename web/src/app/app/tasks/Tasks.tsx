@@ -309,7 +309,7 @@ function TaskView({ id }: { id: string }) {
           )}
           {task.status === "cancelled" && <p className={styles.note}>This task was cancelled. Steps that had finished are kept below.</p>}
 
-          {task.status === "done" && task.report && <ResearchReportView report={task.report} />}
+          {task.status === "done" && task.report && <ResearchReportView report={task.report} taskId={task.id} />}
 
           {task.status === "done" && task.result && !task.report && (
             <section className={styles.result} aria-label="Result" data-testid="task-result">

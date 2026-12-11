@@ -1,5 +1,5 @@
 import type { Bindings } from "../lib/config";
-import { readConfig } from "../lib/config";
+import { loadConfig } from "../lib/overrides";
 import { pruneRateLimits } from "../lib/rate-limit";
 
 /**
@@ -7,7 +7,7 @@ import { pruneRateLimits } from "../lib/rate-limit";
  * "Delete all my data", so their tasks are deleted after a fixed number of days.
  */
 export async function cleanUp(env: Bindings, now = Date.now()): Promise<void> {
-  const { limits } = readConfig(env);
+  const { limits } = await loadConfig(env);
   const before = now - limits.tasks.guestRetentionDays * 24 * 60 * 60 * 1000;
   await env.DB.batch([
     env.DB.prepare(

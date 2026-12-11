@@ -114,7 +114,7 @@ test("a page with deliberate problems: the right findings, valid Fix Kit files, 
   await context.close();
 });
 
-test("Nythra's own landing page: what is right, and what is honestly still wrong", async ({ browser }) => {
+test("Nythra's own landing page: everything is right once SITE_URL is set", async ({ browser }) => {
   const { context, page } = await signedIn(browser, "visibility-self");
   await check(page, "http://127.0.0.1:8788/");
   const ids = await findingIds(page);
@@ -130,13 +130,8 @@ test("Nythra's own landing page: what is right, and what is honestly still wrong
   const schema = await page.getByTestId("schema-item").allInnerTexts();
   expect(schema.some((item) => item.startsWith("WebSite (JSON-LD): valid"))).toBe(true);
   expect(schema.some((item) => item.startsWith("WebApplication (JSON-LD): valid"))).toBe(true);
-  // What is honestly still wrong: SITE_URL is not set yet (CLAUDE.md: it must be before deploying),
-  // so the canonical and the sitemap point to localhost.
-  expect([...ids].sort()).toEqual(["canonical-other-host", "sitemap-missing"]);
-  await expect(page.locator('[data-testid="finding"][data-id="sitemap-missing"] [data-testid="finding-evidence"]')).toHaveText(
-    "http://localhost:3210/sitemap.xml could not be read (no answer, or not a public address).",
-  );
-  await expect(page.locator('[data-testid="finding"][data-id="canonical-other-host"] [data-testid="finding-evidence"]')).toContainText("localhost:3210");
+  // With SITE_URL set to the site's own address (as in production), nothing is left to fix.
+  expect(ids).toEqual([]);
   await context.close();
 });
 

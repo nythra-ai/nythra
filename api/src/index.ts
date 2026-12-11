@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { ApiError, HealthResponse } from "@nythra/shared";
 import type { AppEnv } from "./lib/app-env";
 import { readConfig } from "./lib/config";
+import { loadConfig } from "./lib/overrides";
 import type { Bindings } from "./lib/config";
 import { hmacHex } from "./lib/crypto";
 import { csrfGuard } from "./lib/guard";
@@ -17,6 +18,8 @@ import { files } from "./routes/files";
 import { shield } from "./routes/shield";
 import { visibility } from "./routes/visibility";
 import { studio } from "./routes/studio";
+import { library, sharePage } from "./routes/library";
+import { guardian } from "./routes/guardian";
 import { tasks } from "./routes/tasks";
 import { cleanUp } from "./tasks/cleanup";
 import { dispatchDue } from "./watchers/workflow";
@@ -27,16 +30,19 @@ export { WatchWorkflow } from "./watchers/workflow";
 
 const api = new Hono<AppEnv>().basePath("/api");
 
-// API responses are never cached and never sniffed.
+// API responses are never cached, never sniffed and never framed (pages the Worker renders set their own policy).
 api.use("*", async (c, next) => {
   await next();
   c.header("Cache-Control", "no-store");
   c.header("X-Content-Type-Options", "nosniff");
+  c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  if (!c.res.headers.has("Content-Security-Policy")) c.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+  if (!c.res.headers.has("Referrer-Policy")) c.header("Referrer-Policy", "no-referrer");
 });
 
 // Configuration, hashed client IP and the current session, for every route.
 api.use("*", async (c, next) => {
-  const config = readConfig(c.env);
+  const config = await loadConfig(c.env);
   c.set("config", config);
   const ip = c.req.header("CF-Connecting-IP");
   c.set("ipKey", ip && config.sessionSecret ? await hmacHex(config.sessionSecret, `ip:${ip}`) : "unknown");
@@ -49,6 +55,8 @@ api.use("*", csrfGuard);
 const tooLarge = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json<ApiError>({ error: "Request is too large." }, 413) });
 // A screenshot for Design Review (resized in the browser first).
 const imageSized = bodyLimit({ maxSize: 6 * 1024 * 1024, onError: (c) => c.json<ApiError>({ error: "The image is too large." }, 413) });
+// A saved result (up to the Library's item size, plus JSON overhead).
+const librarySized = bodyLimit({ maxSize: 320 * 1024, onError: (c) => c.json<ApiError>({ error: "This result is too large for the Library." }, 413) });
 const conversationSized = bodyLimit({
   maxSize: 256 * 1024,
   onError: (c) => c.json<ApiError>({ error: "Request is too large." }, 413),
@@ -56,6 +64,7 @@ const conversationSized = bodyLimit({
 api.use("*", async (c, next) => {
   const path = c.req.path;
   if (path === "/api/studio/review") return imageSized(c, next);
+  if (path === "/api/library") return librarySized(c, next);
   return path === "/api/chat" || path === "/api/tasks" ? conversationSized(c, next) : tooLarge(c, next);
 });
 
@@ -99,7 +108,9 @@ api.route("/", watchers);
 api.route("/", shield);
 api.route("/", visibility);
 api.route("/", studio);
+api.route("/", library);
 api.route("/admin", admin);
+api.route("/guardian", guardian);
 api.route("/dev", dev);
 
 api.notFound((c) => c.json<ApiError>({ error: "Not found" }, 404));
@@ -111,13 +122,18 @@ api.onError((error, c) => {
 
 export default {
   fetch(request, env, ctx) {
-    // Only /api/* reaches the Worker (run_worker_first); everything else is a static file.
+    // Only /api/* and /s/* reach the Worker (run_worker_first); everything else is a static file.
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/s/") && (request.method === "GET" || request.method === "HEAD")) {
+      const config = readConfig(env);
+      return sharePage(request, env, config.sessionSecret, config.primaryOrigin ?? url.origin);
+    }
     return api.fetch(request, env, ctx);
   },
   /** Daily housekeeping (cron in wrangler.jsonc). */
   async scheduled(controller, env, ctx) {
     // Every 15 minutes: watcher checks that are due. Daily (or when triggered by hand): housekeeping too.
-    const { limits } = readConfig(env);
+    const { limits } = await loadConfig(env);
     ctx.waitUntil(dispatchDue(env, limits.watchers.perDispatch));
     if (controller.cron !== "*/15 * * * *") ctx.waitUntil(cleanUp(env));
   },

@@ -88,10 +88,11 @@ admin.get("/overview", async (c) => {
   });
 });
 
-/** Pause stops every paid call at once. Unpause is also immediate in v1 (guardians come in phase 12). */
+/** Pause stops every paid call at once, by any one admin. Unpause goes through guardians (/api/guardian). */
 admin.post("/pause", async (c) => {
   const body = await readJson(c);
   if (typeof body?.paused !== "boolean") return fail(c, 400, "Send {\"paused\": true|false}.");
+  if (!body.paused) return fail(c, 403, "Unpause needs two guardians: propose it on the Guardians page.");
   await c.env.DB.batch([
     setPausedStatement(c.env.DB, body.paused),
     auditStatement(c.env.DB, c.var.session!.user.id, body.paused ? "admin.pause" : "admin.unpause"),

@@ -16,6 +16,23 @@ type Step = { table: string; statement: (db: D1Database, who: DeletionSubject) =
 
 /** Tables with rows that belong to a person, deleted in this order (users last). */
 export const USER_DATA_STEPS: Step[] = [
+  // Share links stop working at once, then the saved results go.
+  { table: "shares", statement: (db, who) => db.prepare("DELETE FROM shares WHERE user_id = ?1").bind(who.userId) },
+  { table: "library_items", statement: (db, who) => db.prepare("DELETE FROM library_items WHERE user_id = ?1").bind(who.userId) },
+  {
+    // Guardian records stay (they are the security trail), but no longer name the person.
+    table: "guardian_proposals",
+    statement: (db, who) =>
+      db
+        .prepare(
+          `UPDATE guardian_proposals SET
+             proposed_by = CASE WHEN proposed_by = ?1 THEN 'deleted' ELSE proposed_by END,
+             closed_by = CASE WHEN closed_by = ?1 THEN 'deleted' ELSE closed_by END,
+             approvals = replace(approvals, ?2, '"deleted"')
+           WHERE proposed_by = ?1 OR closed_by = ?1 OR instr(approvals, ?2) > 0`,
+        )
+        .bind(who.email.toLowerCase(), JSON.stringify(who.email.toLowerCase())),
+  },
   {
     table: "watcher_snapshots",
     statement: (db, who) =>
@@ -85,7 +102,7 @@ export const NO_USER_DATA_TABLES: Record<string, string> = {
   robots_cache: "Public robots.txt files, not linked to anyone.",
 };
 
-/** R2 prefixes holding a person's files. None yet; File Lab and Studio phases add theirs. */
+/** R2 prefixes holding a person's files. None: File Lab works in the browser and the Library lives in D1. */
 export const USER_FILE_PREFIXES: ((who: DeletionSubject) => string)[] = [];
 
 export const USER_DATA_TABLES = USER_DATA_STEPS.map((step) => step.table);

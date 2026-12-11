@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import type { Seal } from "@nythra/shared";
+import { sealResult } from "../library/seal";
 import type { DesignReview, ReviewDimension, ReviewPoint } from "@nythra/shared";
 import { MODELS } from "@nythra/shared";
 import type { AppEnv } from "../lib/app-env";
@@ -102,7 +104,7 @@ studio.post("/studio/review", async (c) => {
     const result = await call.settled;
     const review = parseReview(result.text, result.model);
     if (!review) return fail(c, 502, "The review came back in a form Nythra could not read. Please try again.");
-    return c.json<{ review: DesignReview }>({ review });
+    return c.json<{ review: DesignReview; seal: Seal }>({ review, seal: await sealResult(c.var.config.sessionSecret!, "design-review", review) });
   } catch (error) {
     if (error instanceof GateError) return fail(c, error.status, error.message);
     throw error;

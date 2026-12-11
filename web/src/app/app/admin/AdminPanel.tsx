@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { AdminOverview, AdminTestAiResponse, AdminTestSearchResponse, CostRow } from "@nythra/shared";
 import { apiGet, apiPost } from "@/lib/api";
@@ -137,14 +138,15 @@ export function AdminPanel() {
       <section className={styles.card} aria-labelledby="pause-title">
         <div className={styles.cardHead}>
           <h2 id="pause-title">Service</h2>
-          <button
-            type="button"
-            className={data.paused ? styles.button : styles.dangerButton}
-            disabled={busy !== null}
-            onClick={() => togglePause(!data.paused)}
-          >
-            {data.paused ? "Unpause" : "Pause"}
-          </button>
+          {data.paused ? (
+            <Link href="/app/guardian" className={styles.button} data-testid="propose-unpause">
+              Unpause (needs guardians)
+            </Link>
+          ) : (
+            <button type="button" className={styles.dangerButton} disabled={busy !== null} onClick={() => togglePause(true)}>
+              Pause
+            </button>
+          )}
         </div>
         <dl className={styles.rows}>
           <div className={styles.row}>
@@ -163,7 +165,9 @@ export function AdminPanel() {
           </div>
         </dl>
         <p className={styles.cardText}>
-          Pause stops every AI call and web search at once. Sign-in emails keep working.
+          Pause stops every AI call and web search at once, by any one admin. Sign-in emails keep working. Unpausing, and
+          other dangerous changes (budget and quotas, provider keys, deleting someone&apos;s data, the admin list), go
+          through the <Link href="/app/guardian" className={styles.textLink}>guardians</Link>.
         </p>
       </section>
 

@@ -3,12 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ResearchReport } from "@nythra/shared";
+import { SaveToLibrary } from "@/components/SaveToLibrary";
 import { openChatWithContext } from "@/lib/chat-context";
 import { download, fileName, reportToDocx, reportToMarkdown, reportToPdf } from "@/lib/report-export";
 import styles from "./tasks.module.css";
 
 /** A research report: claims with citations and Verified / Couldn't confirm marks, sources, exports. */
-export function ResearchReportView({ report }: { report: ResearchReport }) {
+export function ResearchReportView({ report, taskId }: { report: ResearchReport; taskId: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -126,6 +127,7 @@ export function ResearchReportView({ report }: { report: ResearchReport }) {
           {error}
         </p>
       )}
+      <SaveToLibrary request={() => ({ kind: "research-report", taskId })} />
     </section>
   );
 }

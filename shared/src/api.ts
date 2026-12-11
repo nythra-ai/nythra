@@ -79,6 +79,20 @@ export type StatusResponse = {
   resetsAt: string;
 };
 
+export type WorkspaceState = { id: string; name: string; state: "operational" | "degraded" | "unavailable"; note: string | null };
+export type Incident = { kind: "paused" | "low-power"; title: string; start: string; end: string | null };
+
+/** The public status page: real state of the system, no personal data. */
+export type PublicStatusResponse = {
+  api: { ok: boolean; version: string; databaseMs: number | null };
+  paused: boolean;
+  pausedSince: string | null;
+  mode: "normal" | "cheaper" | "low-power";
+  workspaces: WorkspaceState[];
+  incidents: Incident[];
+  checkedAt: string;
+};
+
 export type CostRow = { key: string; calls: number; costUsd: number; tokensIn: number; tokensOut: number };
 
 export type AdminOverview = {

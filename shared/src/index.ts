@@ -65,6 +65,9 @@ export type {
   SessionsResponse,
   SignInMethod,
   StatusResponse,
+  PublicStatusResponse,
+  WorkspaceState,
+  Incident,
 } from "./api";
 export { keyWords, normalize, numbersIn, paragraphs, selectPassages, tokenSpans, tokens } from "./text";
 export type { Passage, SourceText, TokenSpan } from "./text";
@@ -92,3 +95,7 @@ export { injectionReport } from "./shield-injection";
 export { AI_BOTS } from "./visibility";
 export type { AiBotAccess, FixFile, SchemaItem, Speed, SpeedMetric, VisibilityReport } from "./visibility";
 export type { DesignReview, ReviewDimension, ReviewDimensionId, ReviewPoint } from "./studio";
+export { LIBRARY_KINDS, isLibraryKind } from "./library";
+export type { FileAnswerContent, LibraryItemSummary, LibraryKind, LibraryResponse, SaveToLibraryRequest, Seal, SlopCheckContent } from "./library";
+export { GUARDIAN_ACTIONS } from "./guardian";
+export type { GuardianAction, GuardianProposal, GuardianResponse, ProposalStatus, ProposeRequest } from "./guardian";

@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { GRADE_RULES } from "@nythra/shared";
-import type { Finding, ShieldReport } from "@nythra/shared";
+import type { Finding, ShieldReport, Seal } from "@nythra/shared";
+import { SaveToLibrary } from "@/components/SaveToLibrary";
 import { openChatWithContext } from "@/lib/chat-context";
 import { simplePdf } from "@/lib/pdf-simple";
 import { download } from "@/lib/report-export";
@@ -18,7 +19,7 @@ const KIND_TITLE: Record<ShieldReport["kind"], string> = {
 };
 
 /** A Shield report: grade, findings with evidence, fix and references, what passed, PDF, and help in chat. */
-export function ReportView({ report }: { report: ShieldReport }) {
+export function ReportView({ report, seal, saveable = true }: { report: ShieldReport; seal?: Seal | null; saveable?: boolean }) {
   const router = useRouter();
 
   function ask(finding: Finding) {
@@ -128,6 +129,7 @@ export function ReportView({ report }: { report: ShieldReport }) {
           Download PDF
         </button>
       </div>
+      {saveable && <SaveToLibrary request={() => ({ kind: "shield-report", title: `${KIND_TITLE[report.kind]}: ${report.target}`, content: report, seal: seal ?? undefined })} />}
     </section>
   );
 }

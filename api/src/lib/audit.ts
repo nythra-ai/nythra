@@ -7,7 +7,11 @@ export type AuditAction =
   | "logout.everywhere"
   | "account.deleted"
   | "admin.pause"
-  | "admin.unpause";
+  | "admin.unpause"
+  | "guardian.propose"
+  | "guardian.approve"
+  | "guardian.execute"
+  | "guardian.cancel";
 
 /** Records what happened, never secrets: no codes, tokens or cookies. */
 export function auditStatement(db: D1Database, userId: string | null, action: AuditAction, detail?: string) {

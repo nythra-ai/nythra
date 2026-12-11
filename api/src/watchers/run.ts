@@ -2,7 +2,7 @@ import type { TaskPermissions, WatcherConfig, WatcherEvent, WatcherTargetChange 
 import { parsePermissions } from "@nythra/shared";
 import { budgetMode, readBudget } from "../lib/budget";
 import type { Bindings, Config } from "../lib/config";
-import { readConfig } from "../lib/config";
+import { loadConfig } from "../lib/overrides";
 import { randomToken, sha256Hex } from "../lib/crypto";
 import { GateError, startAi } from "../lib/gateway";
 import type { Gate } from "../lib/gateway";
@@ -55,7 +55,7 @@ async function putOff(db: D1Database, row: WatcherRow, reason: string, until: nu
 /** Step 1. Returns the targets to check, or [] when the run ends here (put off, paused, gone). */
 export async function beginCheck(ctx: WatchContext, params: WatchParams): Promise<string[]> {
   const db = ctx.env.DB;
-  const config = readConfig(ctx.env);
+  const config = await loadConfig(ctx.env);
   const row = await watcherOf(db, params);
   if (!row) return [];
   const retry = Date.now() + config.limits.watchers.retryAfterMinutes * 60_000;
@@ -75,7 +75,7 @@ export async function beginCheck(ctx: WatchContext, params: WatchParams): Promis
 /** Step 2, per target: read it and keep the new reading as pending. Returns an error, or null. */
 export async function checkTarget(ctx: WatchContext, params: WatchParams, target: string): Promise<string | null> {
   const db = ctx.env.DB;
-  const config = readConfig(ctx.env);
+  const config = await loadConfig(ctx.env);
   const row = await watcherOf(db, params);
   if (!row) return "stopped";
   const watcherConfig = JSON.parse(row.config) as WatcherConfig;
@@ -134,7 +134,7 @@ const SUMMARIZER = [
 /** Step 3: compare, summarize, notify, commit. */
 export async function reportCheck(ctx: WatchContext, params: WatchParams): Promise<void> {
   const db = ctx.env.DB;
-  const config = readConfig(ctx.env);
+  const config = await loadConfig(ctx.env);
   const row = await watcherOf(db, params);
   if (!row) return;
   const watcherConfig = JSON.parse(row.config) as WatcherConfig;

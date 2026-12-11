@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { injectionReport, shieldText } from "@nythra/shared";
-import type { MeResponse, ShieldReport } from "@nythra/shared";
+import type { MeResponse, Seal, ShieldReport } from "@nythra/shared";
 import { apiGet, apiSend } from "@/lib/api";
 import { cicdReport } from "@/lib/shield/cicd";
 import { dependencyReport, fetchFromGitHub, repoOf } from "@/lib/shield/deps";
@@ -67,17 +67,20 @@ function ServerCheck({ signedIn, path, label, placeholder, button, help }: { sig
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ShieldReport | null>(null);
+  const [seal, setSeal] = useState<Seal | null>(null);
   if (signedIn === false) return <SignIn />;
   async function run(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     setReport(null);
-    const result = await apiSend<{ report: ShieldReport }>("POST", path, { url });
+    const result = await apiSend<{ report: ShieldReport; seal: Seal }>("POST", path, { url });
     setBusy(false);
     void refreshStatus();
-    if (result.ok) setReport(result.data.report);
-    else setError(result.error);
+    if (result.ok) {
+      setReport(result.data.report);
+      setSeal(result.data.seal);
+    } else setError(result.error);
   }
   return (
     <>
@@ -96,7 +99,7 @@ function ServerCheck({ signedIn, path, label, placeholder, button, help }: { sig
           </p>
         )}
       </form>
-      {report && <ReportView report={report} />}
+      {report && <ReportView report={report} seal={seal} />}
     </>
   );
 }

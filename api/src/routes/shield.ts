@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import type { Seal } from "@nythra/shared";
+import { sealResult } from "../library/seal";
 import type { Context } from "hono";
 import { DEFAULT_TASK_PERMISSIONS, injectionReport } from "@nythra/shared";
 import type { ShieldReport } from "@nythra/shared";
@@ -51,7 +53,7 @@ shield.post("/shield/site-check", async (c) => {
     await refundQuota(c.env.DB, "shieldChecks", taken.checks, utcDay());
     return fail(c, 422, report.error);
   }
-  return c.json<{ report: ShieldReport }>({ report });
+  return c.json<{ report: ShieldReport; seal: Seal }>({ report, seal: await sealResult(c.var.config.sessionSecret!, "shield-report", report) });
 });
 
 /** Prompt Injection Scanner for a page: reads it like Research Desk does and reports what the shield found. */
@@ -68,7 +70,7 @@ shield.post("/shield/scan-page", async (c) => {
     return fail(c, 422, page.reason);
   }
   const report = injectionReport(page.finalUrl, { text: page.text, findings: page.findings }, "No hidden or visible instructions for AI were found on this page.");
-  return c.json<{ report: ShieldReport }>({ report });
+  return c.json<{ report: ShieldReport; seal: Seal }>({ report, seal: await sealResult(c.var.config.sessionSecret!, "shield-report", report) });
 });
 
 /** A check that runs in the browser (dependencies) takes one of today's checks; nothing about it is sent. */

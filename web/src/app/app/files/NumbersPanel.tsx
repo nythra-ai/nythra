@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { FileAnswerContent } from "@nythra/shared";
+import { SaveToLibrary } from "@/components/SaveToLibrary";
 import { apiSend } from "@/lib/api";
 import { chartFor, chartSvg } from "@/lib/files/chart";
 import { formatNumber, QueryError, runQuery, validateQuery } from "@/lib/files/compute";
@@ -212,6 +214,22 @@ function AnswerView({ answer, fileName }: { answer: Answer; fileName: string }) 
         </button>
       </div>
       <SentBox sent={answer.sent} />
+      <SaveToLibrary
+        request={() => ({
+          kind: "file-answer",
+          title: answer.title,
+          content: {
+            fileName,
+            question: answer.sent.question,
+            title: answer.title,
+            value: result.value,
+            formula: result.formula,
+            rowsUsed: result.rowsUsed,
+            rowsTotal: result.rowsTotal,
+            table: { name: result.table.name, columns: result.table.columns, rows: result.table.rows.slice(0, 500) },
+          } satisfies FileAnswerContent,
+        })}
+      />
     </section>
   );
 }

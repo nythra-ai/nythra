@@ -3,7 +3,7 @@ import type { TaskPermissions, TaskResource, TrailEntry } from "@nythra/shared";
 import { researchStep } from "../research/steps";
 import { watcherSetupStep } from "../watchers/setup";
 import type { Bindings, Config } from "../lib/config";
-import { readConfig } from "../lib/config";
+import { loadConfig } from "../lib/overrides";
 import { withDeadline } from "../lib/deadline";
 import { GateError, startAi } from "../lib/gateway";
 import type { Gate } from "../lib/gateway";
@@ -101,7 +101,7 @@ export async function finishRun(ctx: EngineContext, { taskId, run }: TaskParams)
 
 async function notify(ctx: EngineContext, task: TaskRow, outcome: "done" | "failed", reason: string | null) {
   if (!task.user_id || task.email_updates !== 1) return;
-  const config = readConfig(ctx.env);
+  const config = await loadConfig(ctx.env);
   const user = await ctx.env.DB.prepare("SELECT email FROM users WHERE id = ?1").bind(task.user_id).first<{ email: string }>();
   if (!user) return;
   const link = config.primaryOrigin ? `\n\nOpen it: ${config.primaryOrigin}/app/tasks?id=${task.id}` : "";
@@ -137,7 +137,7 @@ export type StepResult =
 /** Runs step `index` of a run. Returns { stop: true } when the run must not go on. */
 export async function runStep(ctx: EngineContext, { taskId, run }: TaskParams, index: number): Promise<StepOutcome> {
   const db = ctx.env.DB;
-  const config = readConfig(ctx.env);
+  const config = await loadConfig(ctx.env);
   const task = await taskById(db, taskId);
   // Cancelled, deleted, or replaced by a newer run (Resume): this run ends here.
   if (!task || task.run !== run || task.status !== "running") return { stop: true };

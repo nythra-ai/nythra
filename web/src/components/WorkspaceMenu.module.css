@@ -13,8 +13,8 @@
 
 .heading {
   margin-bottom: 14px;
-  font-size: 12px;
-  letter-spacing: 0.08em;
+  font-size: 14px;
+  letter-spacing: 0.06em;
   color: var(--ink);
 }
 
@@ -35,8 +35,8 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  font-size: 15px;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.2s ease, background 0.2s ease;
@@ -78,7 +78,7 @@
 
   .heading {
     margin-bottom: 8px;
-    font-size: 11px;
+    font-size: 14px;
   }
 
   .list {
@@ -88,8 +88,8 @@
   .item {
     gap: 6px;
     padding: 0 6px 0 4px;
-    font-size: 12px;
-    letter-spacing: 0.02em;
+    font-size: 14px;
+    letter-spacing: 0;
     min-height: 32px;
   }
 }

@@ -70,7 +70,7 @@ export default function Home() {
       <nav className={styles.nav} aria-label="Main">
         <a href="#features">FEATURES</a>
         <span className={styles.rule} aria-hidden="true" />
-        <a href="#access">EARLY ACCESS</a>
+        <a href="/app/chat">EARLY ACCESS</a>
       </nav>
 
       <main className="landing">
@@ -139,6 +139,13 @@ export default function Home() {
           <div className={styles.closingCopy}>
             <h2 id="closing-title">{CLOSING_TITLE}</h2>
             <p>{CLOSING_LINE}</p>
+            <p className={styles.closingLinks}>
+              <a href="/app/chat" className={styles.startLink}>
+                Start talking
+              </a>
+              <a href="/status">Status</a>
+              <a href="/limitations">All limitations</a>
+            </p>
             <h3>What Nythra can&apos;t do yet</h3>
             <ul>
               {LIMITS.map((limit) => (

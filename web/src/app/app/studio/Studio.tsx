@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { DesignReview, MeResponse } from "@nythra/shared";
+import type { DesignReview, MeResponse, Seal, SlopCheckContent } from "@nythra/shared";
+import { SaveToLibrary } from "@/components/SaveToLibrary";
 import { apiGet, apiSend } from "@/lib/api";
 import { openChatWithContext } from "@/lib/chat-context";
 import { refreshStatus } from "@/lib/status";
@@ -54,6 +55,7 @@ function Review({ signedIn }: { signedIn: boolean | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<DesignReview | null>(null);
+  const [seal, setSeal] = useState<Seal | null>(null);
 
   if (signedIn === false)
     return (
@@ -82,10 +84,13 @@ function Review({ signedIn }: { signedIn: boolean | null }) {
     setBusy(true);
     setError(null);
     setReview(null);
-    const result = await apiSend<{ review: DesignReview }>("POST", "/studio/review", { image: image.dataUrl, note });
+    const result = await apiSend<{ review: DesignReview; seal: Seal }>("POST", "/studio/review", { image: image.dataUrl, note });
     setBusy(false);
     void refreshStatus();
-    if (result.ok) setReview(result.data.review);
+    if (result.ok) {
+      setReview(result.data.review);
+      setSeal(result.data.seal);
+    }
     else setError(result.error);
   }
 
@@ -186,6 +191,7 @@ function Review({ signedIn }: { signedIn: boolean | null }) {
               Ask Nythra how to fix this
             </button>
           </div>
+          {seal && <SaveToLibrary request={() => ({ kind: "design-review", title: `Design Review: ${image?.name ?? "screenshot"}`, content: review, seal })} />}
         </section>
       )}
     </>
@@ -208,6 +214,17 @@ function Points({ title, items, testId }: { title: string; items: DesignReview["
       </ul>
     </>
   );
+}
+
+/** What a saved Slop Check keeps: the page, the lights and every finding with its rule's title. */
+function slopContent(target: string, result: SlopResult): SlopCheckContent {
+  return {
+    target,
+    lights: result.lights,
+    findings: result.findings.map((finding) => ({ ...finding, title: SLOP_RULES[finding.rule]?.title ?? finding.rule })),
+    notes: result.notes,
+    checked: result.checked,
+  };
 }
 
 const LIGHT_LABEL: Record<Light, string> = { red: "Red", yellow: "Yellow", green: "Green" };
@@ -370,6 +387,7 @@ function Slop() {
               </button>
             </div>
           )}
+          <SaveToLibrary request={() => ({ kind: "slop-check", title: `Slop Check: ${doc?.target ?? "page"}`, content: slopContent(doc?.target ?? "", result) })} />
         </section>
       )}
     </>

@@ -29,7 +29,7 @@ export default defineConfig({
   projects: [
     {
       name: "webgl",
-      testMatch: ["app.spec.ts", "landing.spec.ts", "auth.spec.ts", "gateway.spec.ts", "chat.spec.ts", "tasks.spec.ts", "research.spec.ts", "files.spec.ts", "watchers.spec.ts", "shield.spec.ts", "visibility.spec.ts", "studio.spec.ts"],
+      testMatch: ["app.spec.ts", "landing.spec.ts", "auth.spec.ts", "gateway.spec.ts", "chat.spec.ts", "tasks.spec.ts", "research.spec.ts", "files.spec.ts", "watchers.spec.ts", "shield.spec.ts", "visibility.spec.ts", "studio.spec.ts", "library.spec.ts", "guardian.spec.ts", "release.spec.ts"],
       use: { launchOptions: { args: webglArgs } },
     },
     {
@@ -46,7 +46,8 @@ export default defineConfig({
   // Own ports and own local D1 (api/.wrangler/e2e-*), so tests never touch the dev database.
   webServer: [
     {
-      command: "npm run build -w @nythra/web && npm run e2e:serve -w @nythra/api",
+      // SITE_URL is the test Worker, as it will be the real domain in production (canonical, sitemap, robots).
+      command: "SITE_URL=http://127.0.0.1:8788 npm run build -w @nythra/web && npm run e2e:serve -w @nythra/api",
       url: `${BASE_URL}/api/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,

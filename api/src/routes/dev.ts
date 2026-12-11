@@ -13,6 +13,16 @@ dev.use("*", async (c, next) => {
   await next();
 });
 
+/** Moves the guardian clock forward (or back to real time), so tests need not wait out the 24-hour timelock. */
+dev.post("/clock", async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { advanceHours?: unknown; reset?: unknown } | null;
+  const current = Number((await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'dev:clock'").first<{ value: string }>())?.value) || 0;
+  const offset = body?.reset === true ? 0 : current + Number(body?.advanceHours ?? 0) * 3_600_000;
+  if (!Number.isFinite(offset)) return fail(c, 400, "Send {advanceHours} or {reset: true}.");
+  await c.env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('dev:clock', ?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(String(offset), Date.now()).run();
+  return c.json({ offsetMs: offset });
+});
+
 /** The latest emails sent to an address, so tests can read real sign-in codes. */
 dev.get("/outbox", async (c) => {
   const to = normalizeEmail(c.req.query("to"));
