@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { strToU8, zipSync } from "fflate";
 import type { FixFile, MeResponse, Seal, VisibilityReport } from "@nythra/shared";
@@ -11,7 +10,7 @@ import { refreshStatus } from "@/lib/status";
 import { ReportView } from "../shield/ReportView";
 import styles from "../shield/shield.module.css";
 
-export function Visibility() {
+export function Visibility({ embedded = false }: { embedded?: boolean } = {}) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [url, setUrl] = useState("");
   const [speed, setSpeed] = useState(true);
@@ -40,21 +39,16 @@ export function Visibility() {
 
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>Visibility Check</h1>
-      <p className={styles.lead}>
-        Is a page easy to find on Google and ready for AI crawlers? Nythra reads it once, as a polite crawler that follows robots.txt, and
-        gives you files to fix what it finds. No AI is used in this check.
-      </p>
-      {signedIn === false && (
-        <p className={styles.panel} data-testid="visibility-sign-in">
-          Site checks need an account (they use your daily allowance).{" "}
-          <Link href="/app/login" className={styles.link}>
-            Sign in
-          </Link>{" "}
-          to run one.
+      {!embedded && (
+        <>
+          <h1 className={styles.title}>Visibility Check</h1>
+        <p className={styles.lead}>
+          Is a page easy to find on Google and ready for AI crawlers? Nythra reads it once, as a polite crawler that follows robots.txt, and
+          gives you files to fix what it finds. No AI is used in this check.
         </p>
+        </>
       )}
-      {signedIn && (
+      {signedIn !== null && (
         <form
           className={styles.panel}
           onSubmit={(event) => {

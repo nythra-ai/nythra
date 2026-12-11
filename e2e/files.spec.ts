@@ -3,7 +3,7 @@ import path from "node:path";
 import ExcelJS from "exceljs";
 import { expect, test, type Browser, type Page, type Request } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
-import { d1, hasProviderKey, signIn, sqlString, uniqueEmail, uniqueIp, useClientIp } from "./support/auth";
+import { d1, hasProviderKey, sqlString, uniqueIp, useClientIp , visitor } from "./support/auth";
 
 // Real files (e2e/fixtures/files, invented example data), opened in real Chrome; questions use the real model.
 test.describe.configure({ retries: 1, timeout: 180_000 });
@@ -31,19 +31,18 @@ const orders = readFileSync(fixture("example-orders.csv"), "utf8")
   .map(([id, region, product, quantity, price, amount, date]) => ({ id: id!, region: region!, product: product!, quantity: Number(quantity), price: Number(price), amount: Number(amount), date: date! }));
 
 async function signedIn(browser: Browser, label: string) {
-  const email = uniqueEmail(label);
+  void label;
   const ip = uniqueIp();
   const context = await browser.newContext({ acceptDownloads: true });
   await useClientIp(context, ip);
-  await signIn(context.request, email, ip);
-  const [user] = d1<{ id: string }>(`SELECT id FROM users WHERE email = ${sqlString(email)}`);
+  const owner = await visitor(context, ip);
   const page = await context.newPage();
   // Every request body the page sends, to prove what does and does not leave the browser.
   const bodies: { url: string; body: string }[] = [];
   page.on("request", (request: Request) => bodies.push({ url: request.url(), body: request.postData() ?? "" }));
   await page.goto("/app/files");
   await expect(page.getByRole("heading", { name: "File Lab" })).toBeVisible();
-  return { context, page, bodies, userId: user!.id };
+  return { context, page, bodies, owner };
 }
 
 async function openFile(page: Page, name: string, kind: string) {
@@ -236,20 +235,9 @@ test("files that are too large, renamed or scanned are refused honestly", async 
   await context.close();
 });
 
-test("File Lab needs an account, keeps to the daily uploads, and the API refuses whole tables", async ({ browser }) => {
-  const guest = await browser.newContext();
-  await useClientIp(guest, uniqueIp());
-  const guestPage = await guest.newPage();
-  await guestPage.goto("/app/files");
-  await expect(guestPage.getByTestId("files-sign-in")).toBeVisible();
-  const refused = await guestPage.evaluate(() =>
-    fetch("/api/files/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "csv", size: 10 }) }).then((response) => response.status),
-  );
-  expect(refused).toBe(403);
-  await guest.close();
-
-  const { context, page, userId } = await signedIn(browser, "files-quota");
-  d1(`INSERT INTO quota_usage (subject, kind, day, count) VALUES (${sqlString(`user:${userId}`)}, 'uploads', '${new Date().toISOString().slice(0, 10)}', 10)`);
+test("File Lab keeps to the daily uploads, and the API refuses whole tables", async ({ browser }) => {
+  const { context, page, owner } = await signedIn(browser, "files-quota");
+  d1(`INSERT INTO quota_usage (subject, kind, day, count) VALUES (${sqlString(owner)}, 'uploads', '${new Date().toISOString().slice(0, 10)}', 10)`);
   await page.getByTestId("file-input").setInputFiles(fixture("example-orders.csv"));
   await expect(page.getByTestId("file-error")).toContainText("You have used all 10 file uploads for today.");
   await expect(page.getByTestId("file-view")).toHaveCount(0);

@@ -15,6 +15,7 @@ import type { AppEnv } from "../lib/app-env";
 import { randomToken } from "../lib/crypto";
 import { GateError, gateOf, startAi } from "../lib/gateway";
 import { fail, readJson } from "../lib/http";
+import { NO_OWNER, ownerKey } from "../lib/owner";
 import type { ChatMessage } from "../lib/openrouter";
 import { utcDay } from "../lib/time";
 import { contextBlock, systemPrompt } from "../prompts/system";
@@ -129,11 +130,11 @@ function toApiMessage(row: MessageRow): ApiChatMessage {
   };
 }
 
-export async function ownConversation(db: D1Database, userId: string, id: unknown) {
+export async function ownConversation(db: D1Database, owner: string, id: unknown) {
   if (typeof id !== "string" || id.length > 64) return null;
   return db
-    .prepare("SELECT id, title, workspace, updated_at FROM conversations WHERE id = ?1 AND user_id = ?2")
-    .bind(id, userId)
+    .prepare("SELECT id, title, workspace, updated_at FROM conversations WHERE id = ?1 AND owner = ?2")
+    .bind(id, owner)
     .first<ConversationRow>();
 }
 
@@ -191,7 +192,7 @@ async function streamAnswer(
   },
 ) {
   const abort = new AbortController();
-  const signedIn = Boolean(c.var.session);
+  const signedIn = true;
   const call = await startAi(await gateOf(c), {
     feature: "chat",
     role: "default",
@@ -276,33 +277,9 @@ chat.post("/chat", async (c) => {
   }
 
   try {
-    const { session } = c.var;
-
-    // Guests: nothing is stored; the conversation comes from their tab.
-    if (!session) {
-      const history = parseGuestHistory(body.history);
-      if (history === "invalid") return fail(c, 400, "The conversation history is not valid.");
-      const turns = message ? [...history, { role: "user" as const, content: userTurn(message, context) }] : history;
-      if (turns.at(-1)?.role !== "user") return fail(c, 400, "Nothing to answer.");
-      return await streamAnswer(c, {
-        turns,
-        workspace,
-        persist: async ({ model, mode }) => ({
-          ids: null,
-          start: {
-            type: "start",
-            conversationId: null,
-            userMessageId: null,
-            assistantMessageId: null,
-            model,
-            modelLabel: modelLabel(model) ?? model,
-            mode: mode as "normal",
-          },
-        }),
-      });
-    }
-
-    const userId = session.user.id;
+    // Every conversation is kept for the browser that had it (there are no visitor accounts).
+    const owner = ownerKey(c);
+    if (!owner) return fail(c, 401, NO_OWNER);
     const db = c.env.DB;
     let conversation: ConversationRow | null = null;
     let turns: GuestTurn[];
@@ -314,18 +291,18 @@ chat.post("/chat", async (c) => {
       const target = await db
         .prepare(
           `SELECT m.id, m.conversation_id FROM messages m JOIN conversations c ON c.id = m.conversation_id
-           WHERE m.id = ?1 AND m.role = 'user' AND c.user_id = ?2`,
+           WHERE m.id = ?1 AND m.role = 'user' AND c.owner = ?2`,
         )
-        .bind(body.regenerateOf, userId)
+        .bind(body.regenerateOf, owner)
         .first<{ id: string; conversation_id: string }>();
       if (!target) return fail(c, 404, "That message was not found.");
-      conversation = await ownConversation(db, userId, target.conversation_id);
+      conversation = await ownConversation(db, owner, target.conversation_id);
       turns = historyFromRows(await messagesOf(db, target.conversation_id), target.id);
       replyTo = target.id;
     } else {
       if (!message) return fail(c, 400, "Write a message.");
       if (body.conversationId !== undefined) {
-        conversation = await ownConversation(db, userId, body.conversationId);
+        conversation = await ownConversation(db, owner, body.conversationId);
         if (!conversation) return fail(c, 404, "That conversation was not found.");
       }
       const previous = conversation ? historyFromRows(await messagesOf(db, conversation.id)) : [];
@@ -336,18 +313,18 @@ chat.post("/chat", async (c) => {
         newRows.push(
           db
             .prepare(
-              "INSERT INTO conversations (id, user_id, title, workspace, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+              "INSERT INTO conversations (id, owner, title, workspace, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
             )
-            .bind(conversation.id, userId, conversation.title, workspace, now),
+            .bind(conversation.id, owner, conversation.title, workspace, now),
         );
       }
       newRows.push(
         db
           .prepare(
-            `INSERT INTO messages (id, conversation_id, user_id, role, content, status, workspace, context, created_at)
+            `INSERT INTO messages (id, conversation_id, owner, role, content, status, workspace, context, created_at)
              VALUES (?1, ?2, ?3, 'user', ?4, 'complete', ?5, ?6, ?7)`,
           )
-          .bind(replyTo, conversation.id, userId, message, workspace, context ? JSON.stringify(context) : null, now),
+          .bind(replyTo, conversation.id, owner, message, workspace, context ? JSON.stringify(context) : null, now),
       );
     }
     if (!conversation) return fail(c, 404, "That conversation was not found.");
@@ -363,10 +340,10 @@ chat.post("/chat", async (c) => {
           ...newRows,
           db
             .prepare(
-              `INSERT INTO messages (id, conversation_id, user_id, role, content, reply_to, model, mode, status, created_at)
+              `INSERT INTO messages (id, conversation_id, owner, role, content, reply_to, model, mode, status, created_at)
                VALUES (?1, ?2, ?3, 'assistant', '', ?4, ?5, ?6, 'streaming', ?7)`,
             )
-            .bind(assistantMessageId, conversationId, userId, replyTo, model, mode, Date.now() + 1),
+            .bind(assistantMessageId, conversationId, owner, replyTo, model, mode, Date.now() + 1),
           db.prepare("UPDATE conversations SET updated_at = ?1 WHERE id = ?2").bind(Date.now(), conversationId),
         ]);
         return {
@@ -390,47 +367,45 @@ chat.post("/chat", async (c) => {
 });
 
 chat.get("/conversations", async (c) => {
-  const { session } = c.var;
-  if (!session) return fail(c, 401, "Sign in to keep conversations.");
+  const owner = ownerKey(c);
+  if (!owner) return fail(c, 401, NO_OWNER);
   const { results } = await c.env.DB.prepare(
-    "SELECT id, title, workspace, updated_at FROM conversations WHERE user_id = ?1 ORDER BY updated_at DESC LIMIT 200",
+    "SELECT id, title, workspace, updated_at FROM conversations WHERE owner = ?1 ORDER BY updated_at DESC LIMIT 200",
   )
-    .bind(session.user.id)
+    .bind(owner)
     .all<ConversationRow>();
   return c.json<ConversationsResponse>({ conversations: results.map(summary) });
 });
 
 chat.get("/conversations/:id", async (c) => {
-  const { session } = c.var;
-  if (!session) return fail(c, 401, "Sign in to keep conversations.");
-  const conversation = await ownConversation(c.env.DB, session.user.id, c.req.param("id"));
+  const owner = ownerKey(c);
+  if (!owner) return fail(c, 401, NO_OWNER);
+  const conversation = await ownConversation(c.env.DB, owner, c.req.param("id"));
   if (!conversation) return fail(c, 404, "That conversation was not found.");
   const rows = await messagesOf(c.env.DB, conversation.id);
   return c.json<ConversationResponse>({ conversation: summary(conversation), messages: rows.map(toApiMessage) });
 });
 
 chat.patch("/conversations/:id", async (c) => {
-  const { session } = c.var;
-  if (!session) return fail(c, 401, "Sign in to keep conversations.");
+  const owner = ownerKey(c);
+  if (!owner) return fail(c, 401, NO_OWNER);
   const body = await readJson(c);
   const title = cleanText(body?.title, CHAT_LIMITS.titleChars);
   if (!title) return fail(c, 400, `Use a title of up to ${CHAT_LIMITS.titleChars} characters.`);
-  const result = await c.env.DB.prepare("UPDATE conversations SET title = ?1 WHERE id = ?2 AND user_id = ?3")
-    .bind(title.replace(/\s+/g, " "), c.req.param("id"), session.user.id)
+  const result = await c.env.DB.prepare("UPDATE conversations SET title = ?1 WHERE id = ?2 AND owner = ?3")
+    .bind(title.replace(/\s+/g, " "), c.req.param("id"), owner)
     .run();
   if (!result.meta.changes) return fail(c, 404, "That conversation was not found.");
   return c.json({ ok: true });
 });
 
 chat.delete("/conversations/:id", async (c) => {
-  const { session } = c.var;
-  if (!session) return fail(c, 401, "Sign in to keep conversations.");
+  const owner = ownerKey(c);
+  if (!owner) return fail(c, 401, NO_OWNER);
   const id = c.req.param("id");
   const [, result] = await c.env.DB.batch([
-    c.env.DB.prepare(
-      "DELETE FROM messages WHERE conversation_id = ?1 AND conversation_id IN (SELECT id FROM conversations WHERE user_id = ?2)",
-    ).bind(id, session.user.id),
-    c.env.DB.prepare("DELETE FROM conversations WHERE id = ?1 AND user_id = ?2").bind(id, session.user.id),
+    c.env.DB.prepare("DELETE FROM messages WHERE conversation_id = ?1 AND conversation_id IN (SELECT id FROM conversations WHERE owner = ?2)").bind(id, owner),
+    c.env.DB.prepare("DELETE FROM conversations WHERE id = ?1 AND owner = ?2").bind(id, owner),
   ]);
   if (!result?.meta.changes) return fail(c, 404, "That conversation was not found.");
   return c.json({ ok: true });

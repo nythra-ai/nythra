@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import type { TaskDetail } from "@nythra/shared";
-import { BASE_URL, d1, hasProviderKey, signIn, sqlString, uniqueEmail, uniqueIp, useClientIp } from "./support/auth";
+import { BASE_URL, d1, hasProviderKey, sqlString, uniqueIp, useClientIp , visitor } from "./support/auth";
 
 // Research runs for real: Tavily search, real pages, the real model, a real Workflow.
 // The web and the provider can stall now and then, so a failed test gets one more try.
@@ -25,13 +25,12 @@ const needsProviders = () =>
 const FIXTURE = `${BASE_URL}/api/dev/fixtures/larkspur-rail`;
 
 async function signedIn(browser: Browser, label: string) {
-  const email = uniqueEmail(label);
+  void label;
   const ip = uniqueIp();
   const context = await browser.newContext({ acceptDownloads: true });
   await useClientIp(context, ip);
-  await signIn(context.request, email, ip);
-  const [user] = d1<{ id: string }>(`SELECT id FROM users WHERE email = ${sqlString(email)}`);
-  return { context, userId: user!.id };
+  const owner = await visitor(context, ip);
+  return { context, owner };
 }
 
 async function api<T = { task: TaskDetail }>(page: Page, method: string, path: string, body?: unknown) {
@@ -54,7 +53,7 @@ const stepOutput = (taskId: string, action: string) =>
 
 test("a real research run: plan, approve, report with checked citations, three exports, follow-up chat", async ({ browser }) => {
   needsProviders();
-  const { context, userId } = await signedIn(browser, "research-real");
+  const { context, owner } = await signedIn(browser, "research-real");
   const page = await context.newPage();
   await page.goto("/app/research");
   await page.getByLabel("Your question").fill("When was the Eiffel Tower completed, and how tall is it today?");
@@ -68,8 +67,8 @@ test("a real research run: plan, approve, report with checked citations, three e
   const steps = await page.getByTestId("plan-step").allInnerTexts();
   expect(steps.at(-1)).toContain("Check every claim against its sources");
   expect(steps.filter((text) => text.startsWith("Search the web")).length).toBeGreaterThanOrEqual(1);
-  expect(d1(`SELECT id FROM ledger WHERE feature = 'research.search' AND subject = ${sqlString(`user:${userId}`)}`)).toEqual([]);
-  expect(d1<{ n: number }>(`SELECT COUNT(*) AS n FROM ledger WHERE feature = 'research.plan' AND subject = ${sqlString(`user:${userId}`)}`)[0]!.n).toBe(1);
+  expect(d1(`SELECT id FROM ledger WHERE feature = 'research.search' AND subject = ${sqlString(owner)}`)).toEqual([]);
+  expect(d1<{ n: number }>(`SELECT COUNT(*) AS n FROM ledger WHERE feature = 'research.plan' AND subject = ${sqlString(owner)}`)[0]!.n).toBe(1);
 
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(view(page)).toHaveAttribute("data-status", "done", { timeout: 400_000 });
@@ -204,26 +203,15 @@ test("a site the person blocked is never fetched", async ({ browser }) => {
   await context.close();
 });
 
-test("research needs an account and keeps to its daily allowance", async ({ browser }) => {
-  // Guests: no research, and no planning call is made for them.
-  const guest = await browser.newContext();
-  await useClientIp(guest, uniqueIp());
-  const guestPage = await guest.newPage();
-  await guestPage.goto("/app/research");
-  await expect(guestPage.getByTestId("research-sign-in")).toBeVisible();
-  const refused = await api(guestPage, "POST", "/tasks", { kind: "research", question: "What is the tallest building in Europe?" });
-  expect(refused.status).toBe(403);
-  expect(refused.body.error).toBe("Sign in to use Research Desk.");
-  await guest.close();
-
+test("research works without signing in and keeps to its daily allowance", async ({ browser }) => {
   needsProviders();
-  const { context, userId } = await signedIn(browser, "research-quota");
+  const { context, owner } = await signedIn(browser, "research-quota");
   const page = await context.newPage();
   await page.goto("/app/research");
   const created = await api(page, "POST", "/tasks", { kind: "research", question: "What is the tallest building in Europe?" });
   expect(created.status).toBe(201);
   // The day's research runs are used up: Approve is refused and nothing runs.
-  d1(`INSERT INTO quota_usage (subject, kind, day, count) VALUES (${sqlString(`user:${userId}`)}, 'research', '${new Date().toISOString().slice(0, 10)}', 5)`);
+  d1(`INSERT INTO quota_usage (subject, kind, day, count) VALUES (${sqlString(owner)}, 'research', '${new Date().toISOString().slice(0, 10)}', 5)`);
   const approved = await api(page, "POST", `/tasks/${created.body.task.id}/approve`);
   expect(approved.status).toBe(429);
   expect(approved.body.error).toMatch(/^You have used all 5 research runs for today\./);

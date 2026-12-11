@@ -7,7 +7,7 @@ import { apiGet } from "@/lib/api";
 import { onAuthChanged } from "@/lib/auth-events";
 import styles from "./app.module.css";
 
-/** Sidebar link: who is signed in, or a way to sign in. Shows nothing until it knows. */
+/** Sidebar link to this browser's settings and data (and, for a signed-in operator, the admin page). */
 export function AccountNav() {
   const [me, setMe] = useState<MeResponse | null>(null);
 
@@ -37,13 +37,13 @@ export function AccountNav() {
             </Link>
           )}
           <Link href="/app/account" className={styles.accountLink} data-testid="nav-account">
-            <span className={styles.accountLabel}>Account</span>
+            <span className={styles.accountLabel}>This browser · operator</span>
             <span className={styles.accountEmail}>{me.user.email}</span>
           </Link>
         </>
       ) : (
-        <Link href="/app/login" className={styles.accountLink} data-testid="nav-sign-in">
-          Sign in
+        <Link href="/app/account" className={styles.accountLink} data-testid="nav-account">
+          This browser
         </Link>
       )}
     </nav>

@@ -56,6 +56,12 @@ auth.post("/email/start", async (c) => {
 
   const perIp = await hitRateLimit(c.env.DB, "code-ip", ipKey, LIMITS.auth.codesPerIpPerHour, HOUR_MS);
   if (!perIp.allowed) return tooMany(c, perIp.retryAfterSeconds, "Too many codes from this network. Try again later.");
+  // Visitors never sign in (there are no visitor accounts); only operators can. Everyone gets the same
+  // answer, so the form does not reveal who the operators are, but codes go only to operator addresses.
+  if (!config.adminEmails.includes(email) && !config.guardianEmails.includes(email)) {
+    c.executionCtx.waitUntil(pruneRateLimits(c.env.DB, Date.now()));
+    return c.json({ ok: true });
+  }
   const subject = await emailKey(config.sessionSecret, email);
   const perEmail = await hitRateLimit(c.env.DB, "code-email", subject, LIMITS.auth.codesPerEmailPerHour, HOUR_MS);
   if (!perEmail.allowed) {
@@ -267,6 +273,8 @@ auth.get("/google/callback", async (c) => {
   ) {
     return failTo("google_failed");
   }
+  // Only operators have accounts.
+  if (!config.adminEmails.includes(email) && !config.guardianEmails.includes(email)) return failTo("google_failed");
   const name = typeof claims.name === "string" ? claims.name.slice(0, 120) : null;
 
   // Same Google account → same user. A verified Google email that matches an email account links to it.

@@ -1,20 +1,24 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 
 const LINK_RADIUS = 0.24;
 const LINK_TUBE = 0.075;
 const LINK_STRETCH = 1.55;
 /** Centre-to-centre distance; less than a link's length so neighbours interlock. */
-const LINK_SPACING = 0.62;
+export const LINK_SPACING = 0.62;
 
 /**
  * A vertical chain of oval links, each turned 90° from the last.
  * Chrome with a thin-film sheen; the column the carousel turns around.
  */
-export function Chain({ top, bottom }: { top: number; bottom: number }) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
+/**
+ * Links are laid out top to bottom, so showing fewer instances (`mesh.count`) shortens the chain from below.
+ */
+export function Chain({ top, bottom, meshRef }: { top: number; bottom: number; meshRef?: RefObject<THREE.InstancedMesh | null> }) {
+  const own = useRef<THREE.InstancedMesh>(null);
+  const mesh = meshRef ?? own;
   const count = Math.ceil((top - bottom) / LINK_SPACING) + 1;
 
   const geometry = useMemo(() => {
@@ -39,7 +43,7 @@ export function Chain({ top, bottom }: { top: number; bottom: number }) {
       mesh.current.setMatrixAt(i, m);
     }
     mesh.current.instanceMatrix.needsUpdate = true;
-  }, [count, top]);
+  }, [count, top, mesh]);
 
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, count]} frustumCulled={false}>

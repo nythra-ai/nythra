@@ -7,12 +7,13 @@ import { WATCHER_KIND_LABELS } from "@nythra/shared";
 import type { MeResponse, TaskResponse, WatcherKind, WatcherResponse, WatcherSchedule, WatcherSummary, WatchersResponse } from "@nythra/shared";
 import { apiGet, apiSend } from "@/lib/api";
 import { EventCard } from "../inbox/EventCard";
+import { TaskView } from "../tasks/Tasks";
 import styles from "./watchers.module.css";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }) : "never");
 const STATUS: Record<WatcherSummary["status"], string> = { active: "Active", paused: "Paused", failing: "Paused after failures" };
 
-export function Watchers() {
+export function Watchers({ embedded = false }: { embedded?: boolean } = {}) {
   const params = useSearchParams();
   const id = params.get("id");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -20,38 +21,31 @@ export function Watchers() {
     apiGet<MeResponse>("/me").then((result) => setSignedIn(result.ok ? Boolean(result.data.user) : false));
   }, []);
   if (signedIn === null) return null;
-  if (!signedIn) {
-    return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Watchers</h1>
-        <p className={styles.panel} data-testid="watchers-sign-in">
-          Watchers run while you are away and email you, so they need an account.{" "}
-          <Link href="/app/login" className={styles.link}>
-            Sign in
-          </Link>{" "}
-          to start.
-        </p>
-      </div>
-    );
-  }
-  return id ? <WatcherDetail key={id} id={id} /> : <WatcherList />;
+  const base = embedded ? "/features/watchers" : "/app/watchers";
+  return id ? <WatcherDetail key={id} id={id} listPath={base} /> : <WatcherList base={base} embedded={embedded} />;
 }
 
-function WatcherList() {
+function WatcherList({ base, embedded }: { base: string; embedded: boolean }) {
   const [data, setData] = useState<WatchersResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Embedded on its feature page, a new watcher's plan opens right here.
+  const [taskId, setTaskId] = useState<string | null>(null);
   useEffect(() => {
     apiGet<WatchersResponse>("/watchers").then((result) => (result.ok ? setData(result.data) : setError(result.error)));
   }, []);
   const active = data?.watchers.filter((watcher) => watcher.status === "active").length ?? 0;
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>Watchers</h1>
-      <p className={styles.lead}>
-        A watcher checks a page, the news on a topic, or competitors&apos; pages every day or week, and tells you only when something
-        meaningful changed: dates, counters and ads are ignored. Changes go to your <Link href="/app/inbox" className={styles.link}>inbox</Link> and
-        by email. It follows robots.txt and your site permissions.
-      </p>
+      {!embedded && (
+        <>
+          <h1 className={styles.title}>Watchers</h1>
+          <p className={styles.lead}>
+            A watcher checks a page, the news on a topic, or competitors&apos; pages every day or week, and tells you only when something
+            meaningful changed: dates, counters and ads are ignored. Changes go to your <Link href="/app/inbox" className={styles.link}>inbox</Link>.
+            It follows robots.txt and your site permissions.
+          </p>
+        </>
+      )}
       {error && (
         <p className={styles.error} role="alert">
           {error}
@@ -65,7 +59,7 @@ function WatcherList() {
           <ul className={styles.list} data-testid="watcher-list">
             {data.watchers.map((watcher) => (
               <li key={watcher.id}>
-                <Link href={`/app/watchers?id=${watcher.id}`} className={styles.card} data-testid="watcher-card">
+                <Link href={`${base}?id=${watcher.id}`} className={styles.card} data-testid="watcher-card">
                   <span className={styles.cardTitle}>{watcher.name}</span>
                   <span className={styles.meta}>
                     <span className={watcher.status === "active" ? styles.badgeOn : styles.badgeOff}>{STATUS[watcher.status]}</span>
@@ -76,14 +70,20 @@ function WatcherList() {
               </li>
             ))}
           </ul>
-          {active < data.limit ? <NewWatcher /> : <p className={styles.note}>You have {data.limit} active watchers, the most at once. Pause or delete one to add another.</p>}
+          {taskId ? (
+            <TaskView key={taskId} id={taskId} embedded />
+          ) : active < data.limit ? (
+            <NewWatcher onPlanned={embedded ? setTaskId : undefined} />
+          ) : (
+            <p className={styles.note}>You have {data.limit} active watchers, the most at once. Pause or delete one to add another.</p>
+          )}
         </>
       )}
     </div>
   );
 }
 
-function NewWatcher() {
+function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
   const router = useRouter();
   const [kind, setKind] = useState<WatcherKind>("page");
   const [urls, setUrls] = useState("");
@@ -108,7 +108,8 @@ function NewWatcher() {
       setError(result.error);
       return;
     }
-    router.push(`/app/tasks?id=${result.data.task.id}`);
+    if (onPlanned) onPlanned(result.data.task.id);
+    else router.push(`/app/tasks?id=${result.data.task.id}`);
   }
 
   return (
@@ -170,7 +171,7 @@ function NewWatcher() {
   );
 }
 
-function WatcherDetail({ id }: { id: string }) {
+function WatcherDetail({ id, listPath }: { id: string; listPath: string }) {
   const router = useRouter();
   const [data, setData] = useState<WatcherResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -204,7 +205,7 @@ function WatcherDetail({ id }: { id: string }) {
       return;
     }
     if (method === "DELETE") {
-      router.push("/app/watchers");
+      router.push(listPath);
       return;
     }
     await load();
@@ -218,7 +219,7 @@ function WatcherDetail({ id }: { id: string }) {
   return (
     <div className={styles.page} data-testid="watcher-view" data-status={watcher.status}>
       <p className={styles.back}>
-        <Link href="/app/watchers">← All watchers</Link>
+        <Link href={listPath}>← All watchers</Link>
       </p>
       <h1 className={styles.title}>{watcher.name}</h1>
       <dl className={styles.facts}>
@@ -256,10 +257,7 @@ function WatcherDetail({ id }: { id: string }) {
             Resume
           </button>
         )}
-        <label className={styles.radio}>
-          <input type="checkbox" checked={watcher.emailUpdates} onChange={(event) => act("email", "PATCH", base, { emailUpdates: event.target.checked })} />
-          Email me changes
-        </label>
+<p className={styles.note}>Changes appear in your inbox, in this browser.</p>
         {confirm ? (
           <span className={styles.confirm} role="group" aria-label="Delete this watcher?">
             Delete this watcher and its history?

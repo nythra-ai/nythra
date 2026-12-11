@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { d1, hasProviderKey, signIn, sqlString, uniqueEmail, uniqueIp, useClientIp } from "./support/auth";
+import { d1, hasProviderKey, sqlString, uniqueIp, useClientIp , visitor } from "./support/auth";
 
 // Studio: Slop Check (no AI) on pages with known problems and on a clean page, and Design Review with the
 // real model on two real screenshots of very different quality.
@@ -137,19 +137,13 @@ test("a clean page (pasted HTML) gets no findings; robots.txt is respected for a
   await context.close();
 });
 
-test("Design Review needs an account; guests are refused without any AI call", async ({ browser }) => {
+test("Design Review refuses a file that is not really an image, before any AI call", async ({ browser }) => {
   const context = await browser.newContext();
   await useClientIp(context, uniqueIp());
   const page = await context.newPage();
   await page.goto("/app/studio");
-  await expect(page.getByTestId("studio-sign-in")).toBeVisible();
+  await expect(page.getByLabel("Screenshot (PNG or JPEG)")).toBeVisible();
   const ledgerBefore = ledgerCount();
-  const png = readFileSync(path.join(__dirname, "../web/src/app/opengraph-image.png")).toString("base64");
-  const status = await page.evaluate(
-    (image) => fetch("/api/studio/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) }).then((response) => response.status),
-    `data:image/png;base64,${png}`,
-  );
-  expect(status).toBe(403);
   // A file that only claims to be a PNG is refused before anything else.
   const fake = await page.evaluate(() =>
     fetch("/api/studio/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: `data:image/png;base64,${btoa("<svg>not an image</svg>")}` }) }).then((response) => response.status),
@@ -160,16 +154,15 @@ test("Design Review needs an account; guests are refused without any AI call", a
 });
 
 async function signedIn(browser: Browser, label: string) {
-  const email = uniqueEmail(label);
+  void label;
   const ip = uniqueIp();
   const context = await browser.newContext();
   await useClientIp(context, ip);
-  await signIn(context.request, email, ip);
-  const [user] = d1<{ id: string }>(`SELECT id FROM users WHERE email = ${sqlString(email)}`);
+  const owner = await visitor(context, ip);
   const page = await context.newPage();
   await page.goto("/app/studio");
   await expect(page.getByLabel("Screenshot (PNG or JPEG)")).toBeVisible();
-  return { context, page, userId: user!.id };
+  return { context, page, owner };
 }
 
 async function review(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, note: string) {
@@ -185,7 +178,7 @@ async function review(page: Page, file: { name: string; mimeType: string; buffer
 
 test("Design Review with the real model: a strong and a poor screenshot score sensibly, the radar shows, the quota holds", async ({ browser }) => {
   test.skip(!hasProviderKey("OPENROUTER_API_KEY"), "An OpenRouter key is needed");
-  const { context, page, userId } = await signedIn(browser, "studio-review");
+  const { context, page, owner } = await signedIn(browser, "studio-review");
 
   // 1. Nythra's own landing hero.
   const landing = await review(page, { name: "nythra-hero.png", mimeType: "image/png", buffer: readFileSync(path.join(__dirname, "../web/src/app/opengraph-image.png")) }, "The hero of a landing page for an AI agent web app");
@@ -209,13 +202,13 @@ test("Design Review with the real model: a strong and a poor screenshot score se
   await expect(page.getByTestId("review-fix").locator("li").first()).toBeVisible();
 
   // Real model calls went through the gateway, one per review.
-  expect(d1(`SELECT feature FROM ledger WHERE subject = ${sqlString(`user:${userId}`)} AND feature = 'studio.review'`)).toHaveLength(2);
-  expect(d1<{ count: number }>(`SELECT count FROM quota_usage WHERE subject = ${sqlString(`user:${userId}`)} AND kind = 'designReviews'`)[0]!.count).toBe(2);
+  expect(d1(`SELECT feature FROM ledger WHERE subject = ${sqlString(owner)} AND feature = 'studio.review'`)).toHaveLength(2);
+  expect(d1<{ count: number }>(`SELECT count FROM quota_usage WHERE subject = ${sqlString(owner)} AND kind = 'designReviews'`)[0]!.count).toBe(2);
 
   // 3. The daily quota: at 5 used, the next review is refused and no model is called.
-  d1(`UPDATE quota_usage SET count = 5 WHERE subject = ${sqlString(`user:${userId}`)} AND kind = 'designReviews'`);
+  d1(`UPDATE quota_usage SET count = 5 WHERE subject = ${sqlString(owner)} AND kind = 'designReviews'`);
   await page.getByRole("button", { name: "Review the design" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "You have used all 5 design reviews for today." })).toBeVisible();
-  expect(d1(`SELECT feature FROM ledger WHERE subject = ${sqlString(`user:${userId}`)}`)).toHaveLength(2);
+  expect(d1(`SELECT feature FROM ledger WHERE subject = ${sqlString(owner)}`)).toHaveLength(2);
   await context.close();
 });

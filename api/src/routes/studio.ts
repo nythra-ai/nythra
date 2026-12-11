@@ -12,6 +12,7 @@ import { parseRobots, robotsAllows } from "../research/robots";
 import { parseCutJson } from "../research/report";
 import { visit } from "../sitecheck/check";
 import { prefsOf } from "../tasks/store";
+import { ownerKey } from "../lib/owner";
 import { crawlerAgent } from "../visibility/check";
 import { DIMENSIONS, reviewSystemPrompt } from "../prompts/design-review";
 
@@ -126,7 +127,7 @@ studio.post("/studio/fetch", async (c) => {
   const path = new URL(target.url);
   if (!robotsAllows(robots, path.pathname + path.search)) return fail(c, 422, "This site's robots.txt asks bots not to read this page.");
   await politeSlot(c.env.DB, target.host, Date.now);
-  const permissions = (await prefsOf(c.env.DB, c.var.session?.user.id ?? null)).permissions;
+  const permissions = (await prefsOf(c.env.DB, ownerKey(c))).permissions;
   const page = await visit(target.url, { testHosts, permissions, withBody: true, agent: crawlerAgent(config.primaryOrigin ?? new URL(c.req.url).origin) });
   if ("error" in page) return fail(c, 422, page.error);
   if (!(page.headers["content-type"] ?? "").includes("html")) return fail(c, 422, "That address is not an HTML page.");

@@ -7,21 +7,23 @@ export const LIMITS = {
   aiBudgetUsdPerDay: 2,
   /** Share of the daily budget after which a cheaper model is used. */
   aiCheaperModelAt: 0.8,
-  guest: {
-    messagesPerDay: 5,
-    /** Background tasks a guest can approve per day, and run at once. */
-    tasksPerDay: 2,
-    activeTasks: 1,
-  },
   /**
-   * Per network (hashed IP), on top of the per-person limits, so clearing cookies or making
-   * many accounts does not multiply the allowance.
+   * Per network (hashed IP), on top of the per-browser limits, so clearing cookies or using many
+   * browsers does not multiply the allowance. Sized for a shared office or school network.
    */
   ip: {
-    guestMessagesPerDay: 5,
     messagesPerDay: 100,
-    guestTasksPerDay: 4,
+    tasksPerDay: 40,
+    researchPerDay: 10,
+    uploadsPerDay: 30,
+    shieldChecksPerDay: 15,
+    visibilityChecksPerDay: 15,
+    designReviewsPerDay: 10,
   },
+  /**
+   * Per browser. There are no visitor accounts (owner decision, 11 Dec 2026): everyone uses Nythra
+   * without signing in, and each browser (a cookie) owns its data.
+   */
   user: {
     messagesPerDay: 30,
     researchPerDay: 5,
@@ -30,7 +32,7 @@ export const LIMITS = {
     shieldChecksPerDay: 5,
     securityWatches: 2,
     designReviewsPerDay: 5,
-    /** Background tasks a signed-in person can approve per day, and run at once. */
+    /** Background tasks a browser can approve per day, and run at once. */
     tasksPerDay: 20,
     activeTasks: 3,
     /** Visibility Checks per day (a Full Site Check also uses a Shield check). */
@@ -55,8 +57,8 @@ export const LIMITS = {
     maxMinutes: 60,
     /** Plans (task drafts) one person or network can ask for per hour. */
     plansPerHour: 30,
-    /** Guest tasks are deleted this many days after they were created. */
-    guestRetentionDays: 7,
+    /** A browser that has not used Nythra for this many days has all its data deleted (daily clean-up). */
+    inactiveDays: 90,
     /** Tasks up to this many steps count as small (a person may let them start without a plan). */
     smallTaskSteps: 3,
   },
@@ -78,7 +80,7 @@ export const LIMITS = {
   },
   library: {
     /** Results one person can keep in the Library. */
-    itemsPerUser: 50,
+    itemsPerBrowser: 50,
     /** Largest saved result, in bytes of JSON (kept small: saving and verifying must fit the Workers free CPU limit). */
     maxItemBytes: 256 * 1024,
   },

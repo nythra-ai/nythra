@@ -19,16 +19,6 @@ export function SaveToLibrary({ request }: { request: () => SaveToLibraryRequest
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  if (signedIn === false)
-    return (
-      <p className={styles.note} data-testid="library-sign-in">
-        <Link href="/app/login" className={styles.link}>
-          Sign in
-        </Link>{" "}
-        to save this to your Library or share it.
-      </p>
-    );
-
   async function save(): Promise<string | null> {
     if (saved) return saved.id;
     const result = await apiSend<{ id: string }>("POST", "/library", request());
@@ -62,10 +52,10 @@ export function SaveToLibrary({ request }: { request: () => SaveToLibraryRequest
   return (
     <div className={styles.box} data-testid="save-to-library">
       <div className={styles.row}>
-        <button type="button" className={styles.button} disabled={busy || saved !== null || signedIn !== true} onClick={onSave}>
+        <button type="button" className={styles.button} disabled={busy || saved !== null || signedIn === null} onClick={onSave}>
           {saved ? "Saved to Library" : "Save to Library"}
         </button>
-        <button type="button" className={styles.button} disabled={busy || url !== null || signedIn !== true} onClick={onShare}>
+        <button type="button" className={styles.button} disabled={busy || url !== null || signedIn === null} onClick={onShare}>
           {url ? "Link created" : "Share"}
         </button>
         {saved && (

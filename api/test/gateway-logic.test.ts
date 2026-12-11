@@ -65,17 +65,22 @@ describe("quota", () => {
   const user = { kind: "user", userId: "u1", ipKey: "ip1" } as const;
   const guest = { kind: "guest", guestKey: "g1", ipKey: "ip1" } as const;
 
-  it("checks the person first, then the network", () => {
-    expect(quotaChecks(user, "messages", LIMITS)).toEqual([
-      { subject: "user:u1", limit: LIMITS.user.messagesPerDay },
-      { subject: "ip:ip1", limit: LIMITS.ip.messagesPerDay },
-    ]);
+  it("checks the browser first, then the network, with the same amounts for everyone", () => {
     expect(quotaChecks(guest, "messages", LIMITS)).toEqual([
-      { subject: "guest:g1", limit: LIMITS.guest.messagesPerDay },
-      { subject: "ip-guest:ip1", limit: LIMITS.ip.guestMessagesPerDay },
+      { subject: "guest:g1", limit: LIMITS.user.messagesPerDay },
+      { subject: "ip-guest:ip1", limit: LIMITS.ip.messagesPerDay },
     ]);
-    // Guests need an account for everything but messages.
-    expect(quotaChecks(guest, "research", LIMITS).every((check) => check.limit === 0)).toBe(true);
+    expect(quotaChecks(guest, "research", LIMITS)).toEqual([
+      { subject: "guest:g1", limit: LIMITS.user.researchPerDay },
+      { subject: "ip-guest:ip1", limit: LIMITS.ip.researchPerDay },
+    ]);
+    // Every paid feature is open without an account.
+    for (const kind of ["messages", "research", "uploads", "shieldChecks", "designReviews", "tasks", "visibilityChecks"] as const) {
+      expect(quotaChecks(guest, kind, LIMITS).every((check) => check.limit > 0), kind).toBe(true);
+    }
+    // Without a browser cookie only the network counter applies.
+    expect(quotaChecks({ kind: "guest", guestKey: null, ipKey: "ip1" }, "messages", LIMITS)).toEqual([{ subject: "ip-guest:ip1", limit: LIMITS.ip.messagesPerDay }]);
+    void user;
   });
 
   it("is atomic under parallel requests: exactly the limit gets through", async () => {

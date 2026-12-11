@@ -198,15 +198,15 @@ export async function activeCount(db: D1Database, owner: string): Promise<number
 export const DEFAULT_PREFS: TaskPrefs = {
   permissions: DEFAULT_TASK_PERMISSIONS,
   planSmallTasks: true,
-  emailTaskUpdates: true,
 };
 
-export async function prefsOf(db: D1Database, userId: string | null): Promise<TaskPrefs> {
-  if (!userId) return { ...DEFAULT_PREFS, emailTaskUpdates: false };
+/** A browser's task settings (defaults until it saves its own). */
+export async function prefsOf(db: D1Database, owner: string | null): Promise<TaskPrefs> {
+  if (!owner) return DEFAULT_PREFS;
   const row = await db
-    .prepare("SELECT task_permissions, plan_small_tasks, email_task_updates FROM user_prefs WHERE user_id = ?1")
-    .bind(userId)
-    .first<{ task_permissions: string; plan_small_tasks: number; email_task_updates: number }>();
+    .prepare("SELECT task_permissions, plan_small_tasks FROM browser_prefs WHERE owner = ?1")
+    .bind(owner)
+    .first<{ task_permissions: string; plan_small_tasks: number }>();
   if (!row) return DEFAULT_PREFS;
   let permissions: TaskPermissions | null;
   try {
@@ -217,7 +217,6 @@ export async function prefsOf(db: D1Database, userId: string | null): Promise<Ta
   return {
     permissions: permissions ?? DEFAULT_TASK_PERMISSIONS,
     planSmallTasks: row.plan_small_tasks === 1,
-    emailTaskUpdates: row.email_task_updates === 1,
   };
 }
 

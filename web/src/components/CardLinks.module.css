@@ -1,0 +1,52 @@
+/* Only over the 3D scene; the plain layout has real links in its list instead. */
+:global(html:not([data-scene="on"])) .layer {
+  display: none;
+}
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  border-radius: 18px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.hint {
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  padding: 8px 16px;
+  border: 1px solid rgba(237, 232, 245, 0.3);
+  border-radius: 999px;
+  background: rgba(7, 5, 12, 0.7);
+  backdrop-filter: blur(8px);
+  color: var(--ink);
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.card[data-front="true"]:hover .hint {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* On touch screens there is no hover: show the hint on the front card all the time. */
+@media (hover: none) {
+  .card[data-front="true"] .hint {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

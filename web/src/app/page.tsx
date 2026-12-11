@@ -1,8 +1,10 @@
 import { SceneLoader } from "@/components/scene/SceneLoader";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import { WorkspaceMenu } from "@/components/WorkspaceMenu";
+import { CardLinks } from "@/components/CardLinks";
 import { BackToTop } from "@/components/BackToTop";
 import { NythraMark } from "@/components/NythraMark";
+import { SiteHeader } from "@/components/SiteHeader";
 import {
   CLOSING_LINE,
   CLOSING_TITLE,
@@ -15,14 +17,9 @@ import {
   STEPS_TITLE,
   WORKSPACES,
 } from "@/components/scene/stage";
+import { SCENE_CHECK } from "@/lib/scene-check";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import styles from "./page.module.css";
-
-/**
- * Runs before the landing page paints: the 3D scene is only switched on when WebGL works.
- * Without it (or without JavaScript) the plain, readable layout stays, with no flash.
- */
-const SCENE_CHECK = `(function(){try{var c=document.createElement("canvas");var g=c.getContext("webgl2")||c.getContext("webgl");if(g){document.documentElement.dataset.scene="on";var l=g.getExtension("WEBGL_lose_context");if(l)l.loseContext();}}catch(e){}})();`;
 
 /** Structured data for search engines and AI crawlers. */
 const JSON_LD = {
@@ -67,11 +64,7 @@ export default function Home() {
         <NythraMark id="fallback-mark" className={styles.fallbackMark} />
       </div>
 
-      <nav className={styles.nav} aria-label="Main">
-        <a href="#features">FEATURES</a>
-        <span className={styles.rule} aria-hidden="true" />
-        <a href="/app/chat">EARLY ACCESS</a>
-      </nav>
+      <SiteHeader variant="overlay" />
 
       <main className="landing">
         {/*
@@ -99,12 +92,15 @@ export default function Home() {
           <ul className={`sr-only ${styles.workspaceList}`}>
             {WORKSPACES.map((ws) => (
               <li key={ws.name}>
-                <h3>{ws.name}</h3>
+                <h3>
+                  <a href={`/features/${ws.slug}`}>{ws.name}</a>
+                </h3>
                 <p>{ws.line}</p>
               </li>
             ))}
           </ul>
           <WorkspaceMenu />
+          <CardLinks />
         </section>
 
         {/* Scene 4: down the cables into the engine room, where the crystals form the drop. */}

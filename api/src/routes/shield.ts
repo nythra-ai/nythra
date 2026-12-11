@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Seal } from "@nythra/shared";
 import { sealResult } from "../library/seal";
 import type { Context } from "hono";
-import { DEFAULT_TASK_PERMISSIONS, injectionReport } from "@nythra/shared";
+import { injectionReport } from "@nythra/shared";
 import type { ShieldReport } from "@nythra/shared";
 import type { AppEnv } from "../lib/app-env";
 import { requesterOf } from "../lib/gateway";
@@ -12,6 +12,7 @@ import { nextUtcMidnight, utcDay } from "../lib/time";
 import { readPage } from "../research/fetch-page";
 import { siteCheck } from "../sitecheck/check";
 import { prefsOf } from "../tasks/store";
+import { ownerKey } from "../lib/owner";
 
 /**
  * Shield v1: passive, defensive checks. The server does what the browser cannot (reading another
@@ -47,7 +48,7 @@ shield.post("/shield/site-check", async (c) => {
   if (!url) return fail(c, 400, "Give the address of the site to check.");
   const taken = await takeCheck(c);
   if ("error" in taken) return taken.error;
-  const permissions = (await prefsOf(c.env.DB, c.var.session?.user.id ?? null)).permissions;
+  const permissions = (await prefsOf(c.env.DB, ownerKey(c))).permissions;
   const report = await siteCheck(url, { testHosts: testHosts(c), permissions });
   if ("error" in report) {
     await refundQuota(c.env.DB, "shieldChecks", taken.checks, utcDay());
@@ -62,7 +63,7 @@ shield.post("/shield/scan-page", async (c) => {
   if (!url) return fail(c, 400, "Give the address of the page to scan.");
   const taken = await takeCheck(c);
   if ("error" in taken) return taken.error;
-  const permissions = c.var.session ? (await prefsOf(c.env.DB, c.var.session.user.id)).permissions : DEFAULT_TASK_PERMISSIONS;
+  const permissions = (await prefsOf(c.env.DB, ownerKey(c))).permissions;
   const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
   const page = await readPage(target, { db: c.env.DB, permissions, testHosts: testHosts(c), minChars: 1 });
   if (!page.ok) {

@@ -5,7 +5,7 @@ import {
   d1,
   hasProviderKey,
   signIn,
-  uniqueEmail,
+  operatorEmail,
 } from "./support/auth";
 
 // Same numbers as TEST_LIMITS in api/scripts/e2e-serve.mjs.
@@ -47,9 +47,9 @@ test("admin is not there for anyone else", async ({ browser, page }) => {
   await expect(page.getByText("This page is not available.")).toBeVisible();
   await expect(page.getByTestId("nav-admin")).toHaveCount(0);
 
-  // Signed-in, but not an admin.
+  // Signed in as an operator (a guardian), but not an admin.
   const user = await browser.newContext();
-  await signIn(user.request, uniqueEmail("plain"));
+  await signIn(user.request, operatorEmail(5));
   expect((await user.request.get("/api/admin/overview")).status()).toBe(404);
   for (const path of ["/api/admin/pause", "/api/admin/test-ai", "/api/admin/test-search"]) {
     const response = await user.request.post(path, { headers: json, data: { paused: true, prompt: "x", query: "x" } });
@@ -244,9 +244,9 @@ test("web search uses Tavily once, then the 24-hour cache", async ({ browser }) 
   await admin.close();
 });
 
-test("a guest sees their own allowance", async ({ page }) => {
+test("a visitor sees their browser's allowance, without signing in", async ({ page }) => {
   await page.goto("/app");
-  await expect(page.getByTestId("quota-messages")).toHaveText("5 of 5");
+  await expect(page.getByTestId("quota-messages")).toHaveText(`${USER_MESSAGES} of ${USER_MESSAGES}`);
   const status = await (await page.request.get("/api/status")).json();
   expect(status).toMatchObject({ paused: false, mode: "normal", signedIn: false });
 });

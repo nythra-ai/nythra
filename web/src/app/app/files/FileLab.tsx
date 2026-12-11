@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { MeResponse } from "@nythra/shared";
 import { apiGet } from "@/lib/api";
@@ -15,7 +14,7 @@ import styles from "./files.module.css";
 
 type Tab = "content" | "numbers" | "ask" | "compare";
 
-export function FileLab() {
+export function FileLab({ embedded = false }: { embedded?: boolean } = {}) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [file, setFile] = useState<ParsedFile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,23 +42,18 @@ export function FileLab() {
 
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>File Lab</h1>
-      <p className={styles.lead}>
-        Open a PDF, Word, Excel, CSV, PowerPoint or text file. It is read here in your browser and is not uploaded. Numbers are
-        computed by code, with the formula shown; only what a question needs is sent to the AI, and you see it first.
-      </p>
-
-      {signedIn === false && (
-        <p className={styles.panel} data-testid="files-sign-in">
-          File Lab needs an account, so your daily allowance is your own.{" "}
-          <Link href="/app/login" className={styles.link}>
-            Sign in
-          </Link>{" "}
-          to start.
+      {!embedded && (
+        <>
+          <h1 className={styles.title}>File Lab</h1>
+        <p className={styles.lead}>
+          Open a PDF, Word, Excel, CSV, PowerPoint or text file. It is read here in your browser and is not uploaded. Numbers are
+          computed by code, with the formula shown; only what a question needs is sent to the AI, and you see it first.
         </p>
+        </>
       )}
 
-      {signedIn && (
+
+      {signedIn !== null && (
         <>
           <div
             className={styles.drop}

@@ -24,9 +24,9 @@ test("the workspace menu turns the carousel to the chosen card", async ({ page }
   await expect(current).toHaveText(/Shield/, { timeout: 8000 });
 });
 
-test("EARLY ACCESS opens the app", async ({ page }) => {
+test("Open app in the header opens the app", async ({ page }) => {
   await page.waitForTimeout(1500);
-  await page.getByRole("link", { name: "EARLY ACCESS" }).click();
+  await page.getByRole("link", { name: "Open app" }).click();
   await expect(page).toHaveURL(/\/app\/chat$/);
 });
 

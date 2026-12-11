@@ -3,64 +3,6 @@
   inset: 0;
 }
 
-.nav {
-  position: fixed;
-  top: 22px;
-  right: 24px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 6px 8px;
-  border: 1px solid rgba(237, 232, 245, 0.28);
-  border-radius: 999px;
-  background: rgba(7, 5, 12, 0.45);
-  backdrop-filter: blur(10px);
-  font-family: var(--font-mono), monospace;
-  font-size: 14px;
-  letter-spacing: 0.08em;
-}
-
-.nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-
-.nav a:hover,
-.nav a:focus-visible {
-  background: var(--ink);
-  color: var(--bg);
-  outline: none;
-}
-
-.rule {
-  width: 40px;
-  height: 1px;
-  background: rgba(237, 232, 245, 0.45);
-}
-
-@media (max-width: 560px) {
-  .nav {
-    top: 14px;
-    right: 12px;
-    gap: 4px;
-    font-size: 14px;
-    letter-spacing: 0.02em;
-  }
-
-  .nav a {
-    padding: 0 8px;
-  }
-
-  .rule {
-    width: 18px;
-  }
-}
-
 .intro,
 .burst {
   position: relative;

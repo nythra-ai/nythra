@@ -4,7 +4,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { parseRobots, robotsAllows } from "../api/src/research/robots";
 import { validateLlmsTxt, validateSitemap } from "../api/src/visibility/analyze";
 import path from "node:path";
-import { d1, signIn, sqlString, uniqueEmail, uniqueIp, useClientIp } from "./support/auth";
+import { d1, sqlString, uniqueIp, useClientIp , visitor } from "./support/auth";
 
 // Visibility Check against a site with deliberate problems (:8791), Nythra's own landing (:8788),
 // a robots.txt that forbids a page (:8790), and the real PageSpeed Insights API when a key is set.
@@ -28,16 +28,15 @@ const hasGoogleKey = () => {
 };
 
 async function signedIn(browser: Browser, label: string) {
-  const email = uniqueEmail(label);
+  void label;
   const ip = uniqueIp();
   const context = await browser.newContext({ acceptDownloads: true });
   await useClientIp(context, ip);
-  await signIn(context.request, email, ip);
-  const [user] = d1<{ id: string }>(`SELECT id FROM users WHERE email = ${sqlString(email)}`);
+  const owner = await visitor(context, ip);
   const page = await context.newPage();
   await page.goto("/app/visibility");
   await expect(page.getByRole("heading", { name: "Visibility Check" })).toBeVisible();
-  return { context, page, userId: user!.id };
+  return { context, page, owner };
 }
 
 async function check(page: Page, url: string, options: { speed?: boolean; full?: boolean } = {}) {
@@ -54,7 +53,7 @@ const findingIds = (page: Page) =>
 const hits = async (path: string) => ((await (await fetch(`http://127.0.0.1:8790/__hits?path=${encodeURIComponent(path)}`)).json()) as { hits: number }).hits;
 
 test("a page with deliberate problems: the right findings, valid Fix Kit files, and no AI at all", async ({ browser }) => {
-  const { context, page, userId } = await signedIn(browser, "visibility-bad");
+  const { context, page, owner } = await signedIn(browser, "visibility-bad");
   await check(page, "http://127.0.0.1:8791/seo/bad");
   expect((await findingIds(page)).sort()).toEqual(
     [
@@ -109,7 +108,7 @@ test("a page with deliberate problems: the right findings, valid Fix Kit files, 
   for (const name of ["robots.txt", "sitemap.xml", "llms.txt", "meta-tags.html"]) expect(listing).toContain(name);
 
   // Not a single AI call (or any paid call) for this person.
-  expect(d1(`SELECT feature FROM ledger WHERE subject = ${sqlString(`user:${userId}`)}`)).toEqual([]);
+  expect(d1(`SELECT feature FROM ledger WHERE subject = ${sqlString(owner)}`)).toEqual([]);
   await expect(page.getByTestId("quota-visibilityChecks")).toHaveText("4 of 5");
   await context.close();
 });
@@ -136,14 +135,14 @@ test("Nythra's own landing page: everything is right once SITE_URL is set", asyn
 });
 
 test("a page robots.txt forbids is not read", async ({ browser }) => {
-  const { context, page, userId } = await signedIn(browser, "visibility-robots");
+  const { context, page, owner } = await signedIn(browser, "visibility-robots");
   const privatePath = `/private/seo-${Date.now()}`;
   await page.getByLabel("Page address").fill(`http://127.0.0.1:8790${privatePath}`);
   await page.getByLabel(/Include speed/).uncheck();
   await page.getByRole("button", { name: "Visibility Check" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "This site's robots.txt asks bots not to read this page, so Nythra did not check it." })).toBeVisible();
   expect(await hits(privatePath)).toBe(0);
-  expect(d1(`SELECT count FROM quota_usage WHERE subject = ${sqlString(`user:${userId}`)} AND kind = 'visibilityChecks'`)[0]?.count ?? 0).toBe(0);
+  expect(d1(`SELECT count FROM quota_usage WHERE subject = ${sqlString(owner)} AND kind = 'visibilityChecks'`)[0]?.count ?? 0).toBe(0);
   await context.close();
 });
 
@@ -169,17 +168,4 @@ test("Speed shows real PageSpeed Insights data", async ({ browser }) => {
   await expect(page.getByTestId("speed").locator("li").first()).toContainText(/Largest Contentful Paint|First Contentful Paint/);
   await expect(page.getByTestId("speed-field").or(page.getByTestId("speed-no-field"))).toBeVisible();
   await context.close();
-});
-
-test("site checks need an account", async ({ browser }) => {
-  const guest = await browser.newContext();
-  await useClientIp(guest, uniqueIp());
-  const guestPage = await guest.newPage();
-  await guestPage.goto("/app/visibility");
-  await expect(guestPage.getByTestId("visibility-sign-in")).toBeVisible();
-  const status = await guestPage.evaluate(() =>
-    fetch("/api/visibility/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: "https://example.com" }) }).then((response) => response.status),
-  );
-  expect(status).toBe(403);
-  await guest.close();
 });

@@ -27,9 +27,13 @@ export function ledgerStatement(db: D1Database, entry: LedgerEntry) {
       `INSERT INTO ledger (id, created_at, day, user_id, subject, feature, provider, model, mode,
          tokens_in, tokens_out, units, cost_usd, status, generation_id)
        VALUES (?1, ?2, ?3,
-         -- A call that finishes after "Delete all my data" no longer points at the person.
+         -- A call that finishes after its operator account or its browser's data was deleted no longer points at them.
          (SELECT id FROM users WHERE id = ?4),
-         CASE WHEN ?4 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users WHERE id = ?4) THEN 'deleted' ELSE ?5 END,
+         CASE
+           WHEN ?4 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users WHERE id = ?4) THEN 'deleted'
+           WHEN EXISTS (SELECT 1 FROM browsers WHERE owner = ?5 AND deleted_at IS NOT NULL) THEN 'deleted'
+           ELSE ?5
+         END,
          ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
     )
     .bind(

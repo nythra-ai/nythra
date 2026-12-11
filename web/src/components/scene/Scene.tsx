@@ -2,7 +2,7 @@
 
 import { Suspense, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
+import { PerformanceMonitor } from "@react-three/drei";
 import {
   Bloom,
   ChromaticAberration,
@@ -21,6 +21,7 @@ import { Carousel } from "./Carousel";
 import { Reactor } from "./Reactor";
 import { Lab } from "./Lab";
 import { Comet } from "./Comet";
+import { GlassLighting } from "./GlassLighting";
 import { PENDANT_DROP_Y, VIEW_CENTER_Y, pendantWorld, phases, scrollProgress } from "./stage";
 
 /** Pendant, dust and flare move together as the camera closes in on the drop. */
@@ -80,19 +81,6 @@ function PointerParallax({ enabled }: { enabled: boolean }) {
     state.camera.lookAt(0, VIEW_CENTER_Y, 0);
   });
   return null;
-}
-
-/** Studio lighting built from light cards, so no HDR file has to be downloaded. */
-function GlassLighting() {
-  return (
-    <Environment resolution={256} frames={1}>
-      <Lightformer form="rect" intensity={3} color="#ffffff" position={[0, 4, -3]} scale={[8, 1.2, 1]} />
-      <Lightformer form="rect" intensity={2.4} color="#cfe8ff" position={[-5, 1, 1]} rotation-y={Math.PI / 2} scale={[6, 2, 1]} />
-      <Lightformer form="rect" intensity={2.2} color="#ffd59a" position={[5, -1, 1]} rotation-y={-Math.PI / 2} scale={[6, 1.5, 1]} />
-      <Lightformer form="ring" intensity={2} color="#b9a6f0" position={[0, -2, 4]} scale={3} />
-      <Lightformer form="rect" intensity={1.5} color="#ff9ad5" position={[2, 3, 3]} scale={[2, 0.4, 1]} />
-    </Environment>
-  );
 }
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";

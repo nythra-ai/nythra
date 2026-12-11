@@ -197,15 +197,11 @@ describe("task engine helpers", () => {
     expect(plain("x".repeat(400)).length).toBe(280);
   });
 
-  it("gives tasks their own quota: guests a few, per network too", () => {
-    const guest = quotaChecks({ kind: "guest", guestKey: "g", ipKey: "i" }, "tasks", limits);
-    expect(guest).toEqual([
-      { subject: "guest:g", limit: LIMITS.guest.tasksPerDay },
-      { subject: "ip-guest:i", limit: LIMITS.ip.guestTasksPerDay },
+  it("gives tasks their own quota, per browser and per network", () => {
+    expect(quotaChecks({ kind: "guest", guestKey: "g", ipKey: "i" }, "tasks", limits)).toEqual([
+      { subject: "guest:g", limit: LIMITS.user.tasksPerDay },
+      { subject: "ip-guest:i", limit: LIMITS.ip.tasksPerDay },
     ]);
-    expect(quotaChecks({ kind: "user", userId: "u", ipKey: "i" }, "tasks", limits)).toEqual([{ subject: "user:u", limit: LIMITS.user.tasksPerDay }]);
-    // Guests still cannot use other paid features.
-    expect(quotaChecks({ kind: "guest", guestKey: "g", ipKey: "i" }, "research", limits).every((check) => check.limit === 0)).toBe(true);
   });
 });
 

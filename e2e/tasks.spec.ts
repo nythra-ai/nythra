@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { TaskDetail } from "@nythra/shared";
-import { BASE_URL, d1, hasProviderKey, signIn, sqlString, uniqueEmail, uniqueIp, useClientIp } from "./support/auth";
+import { BASE_URL, d1, hasProviderKey, sqlString, uniqueIp, useClientIp , ownerOf, visitor } from "./support/auth";
 
 // Tasks run in a real Cloudflare Workflow (wrangler dev) with the real model.
 // A real provider can stall now and then, so a failed test gets one more try; a real bug fails both times.
@@ -19,13 +19,12 @@ test.afterAll(() => resetDay());
 const needsModel = () => test.skip(!hasProviderKey("OPENROUTER_API_KEY"), "OPENROUTER_API_KEY is not set");
 
 async function signedIn(browser: Browser, label: string) {
-  const email = uniqueEmail(label);
+  void label;
   const ip = uniqueIp();
   const context = await browser.newContext();
   await useClientIp(context, ip);
-  await signIn(context.request, email, ip);
-  const [user] = d1<{ id: string }>(`SELECT id FROM users WHERE email = ${sqlString(email)}`);
-  return { context, email, userId: user!.id };
+  const owner = await visitor(context, ip);
+  return { context, owner };
 }
 
 async function guest(browser: Browser) {
@@ -34,9 +33,9 @@ async function guest(browser: Browser) {
   const page = await context.newPage();
   await page.goto("/app/tasks");
   await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
-  // The guest cookie comes with /api/me; make sure it is set before calling the API.
+  // The browser cookie comes with the first API call; make sure it is set before reading it.
   await page.evaluate(() => fetch("/api/me").then((response) => response.ok));
-  return { context, page };
+  return { context, page, owner: await ownerOf(context) };
 }
 
 /** Calls the API from inside the page, with its cookies, like the app does. */
@@ -56,18 +55,18 @@ async function api<T = { task: TaskDetail }>(page: Page, method: string, path: s
 
 let seq = 0;
 /** A stored conversation, written straight to D1 (no model call needed to have something to summarize). */
-function seedConversation(userId: string, title: string, turns: [string, string][]) {
+function seedConversation(owner: string, title: string, turns: [string, string][]) {
   const id = `conv${Date.now()}${seq++}`;
   const now = Date.now();
-  d1(`INSERT INTO conversations (id, user_id, title, workspace, created_at, updated_at) VALUES (${sqlString(id)}, ${sqlString(userId)}, ${sqlString(title)}, NULL, ${now}, ${now})`);
+  d1(`INSERT INTO conversations (id, owner, title, workspace, created_at, updated_at) VALUES (${sqlString(id)}, ${sqlString(owner)}, ${sqlString(title)}, NULL, ${now}, ${now})`);
   turns.forEach(([question, answer], index) => {
-    const userId_ = sqlString(userId);
+    const userId_ = sqlString(owner);
     const t = now + index * 10;
     d1(
-      `INSERT INTO messages (id, conversation_id, user_id, role, content, status, created_at) VALUES (${sqlString(`${id}u${index}`)}, ${sqlString(id)}, ${userId_}, 'user', ${sqlString(question)}, 'complete', ${t})`,
+      `INSERT INTO messages (id, conversation_id, owner, role, content, status, created_at) VALUES (${sqlString(`${id}u${index}`)}, ${sqlString(id)}, ${userId_}, 'user', ${sqlString(question)}, 'complete', ${t})`,
     );
     d1(
-      `INSERT INTO messages (id, conversation_id, user_id, role, content, reply_to, model, status, created_at) VALUES (${sqlString(`${id}a${index}`)}, ${sqlString(id)}, ${userId_}, 'assistant', ${sqlString(answer)}, ${sqlString(`${id}u${index}`)}, 'anthropic/claude-sonnet-5.5', 'complete', ${t + 1})`,
+      `INSERT INTO messages (id, conversation_id, owner, role, content, reply_to, model, status, created_at) VALUES (${sqlString(`${id}a${index}`)}, ${sqlString(id)}, ${userId_}, 'assistant', ${sqlString(answer)}, ${sqlString(`${id}u${index}`)}, 'anthropic/claude-sonnet-5.5', 'complete', ${t + 1})`,
     );
   });
   return id;
@@ -97,7 +96,7 @@ const view = (page: Page) => page.getByTestId("task-view");
 
 test("a task is planned, approved, runs to Done and shows its real cost", async ({ browser }) => {
   needsModel();
-  const { context, userId, email } = await signedIn(browser, "task-run");
+  const { context, owner } = await signedIn(browser, "task-run");
   // Record browser notifications instead of showing them.
   await context.addInitScript(() => {
     const shown: string[] = [];
@@ -112,7 +111,7 @@ test("a task is planned, approved, runs to Done and shows its real cost", async 
     }
     Object.defineProperty(window, "Notification", { value: FakeNotification, configurable: true });
   });
-  const conversationId = seedConversation(userId, "Balcony garden", GARDEN);
+  const conversationId = seedConversation(owner, "Balcony garden", GARDEN);
   const page = await context.newPage();
   await page.goto(`/app/chat?c=${conversationId}`);
   await page.getByTestId("summarize-task").click();
@@ -128,7 +127,7 @@ test("a task is planned, approved, runs to Done and shows its real cost", async 
   await page.waitForTimeout(1500);
   expect(taskRow(id)!.status).toBe("proposed");
   expect(stepRows(id).every((step) => step.status === "pending" && step.attempts === 0)).toBe(true);
-  expect(taskLedger(`user:${userId}`).n).toBe(0);
+  expect(taskLedger(owner).n).toBe(0);
 
   await page.getByRole("button", { name: "Notify me in this browser" }).click();
   await expect(page.getByRole("button", { name: "Browser notifications on" })).toBeVisible();
@@ -144,7 +143,7 @@ test("a task is planned, approved, runs to Done and shows its real cost", async 
   await expect(page.getByTestId("trail-row")).toHaveCount(3);
   await expect(page.getByTestId("task-trail")).toContainText("https://example.com/");
   await expect(page.getByTestId("task-trail")).toContainText("No AI");
-  const ledger = taskLedger(`user:${userId}`);
+  const ledger = taskLedger(owner);
   expect(ledger.n).toBe(2);
   expect(ledger.usd!).toBeGreaterThan(0);
   const shownTotal = Number((await page.getByTestId("trail-total").innerText()).replace("$", ""));
@@ -152,10 +151,7 @@ test("a task is planned, approved, runs to Done and shows its real cost", async 
   const linkStep = stepRows(id).find((step) => step.action === "check-link")!;
   expect(linkStep.cost_usd).toBe(0);
 
-  // Told by email and in the browser.
-  await expect
-    .poll(() => d1<{ subject: string }>(`SELECT subject FROM dev_outbox WHERE to_email = ${sqlString(email)} AND instr(subject, 'Task done') > 0`).length)
-    .toBe(1);
+  // Told in the browser (there is no email: nobody has an account).
   await expect.poll(() => page.evaluate(() => (window as unknown as { __notes: string[] }).__notes), { timeout: 15_000 }).toEqual([
     expect.stringMatching(/^Task done: Summary of/),
   ]);
@@ -169,14 +165,12 @@ test("a task is planned, approved, runs to Done and shows its real cost", async 
 
 test("no step runs without Approve, even through the API", async ({ browser }) => {
   const started = Date.now();
-  const { context: g, page } = await guest(browser);
+  const { context: g, page, owner } = await guest(browser);
+  const conversationId = seedConversation(owner, "Short", [["Summarize this please, see https://example.com", "Sure."]]);
   const created = await api(page, "POST", "/tasks", {
     kind: "summarize-conversation",
-    history: [
-      { role: "user", content: "Summarize this please, see https://example.com" },
-      { role: "assistant", content: "Sure." },
-    ],
-    start: true, // asking to skip the plan changes nothing: guests and default settings always get the plan
+    conversationId,
+    start: true, // asking to skip the plan changes nothing: the default settings always show the plan
   });
   expect(created.status).toBe(201);
   const id = created.body.task.id;
@@ -222,15 +216,11 @@ test("no step runs without Approve, even through the API", async ({ browser }) =
   await other.context.close();
 });
 
-test("Cancel stops a running task, and guests run one task at a time", async ({ browser }) => {
+test("Cancel stops a running task, and a browser runs at most 3 tasks at a time", async ({ browser }) => {
   needsModel();
-  const { context, page } = await guest(browser);
-  const history = LONG.flatMap(([question, answer]) => [
-    { role: "user", content: question },
-    { role: "assistant", content: answer },
-  ]);
-  const first = await api(page, "POST", "/tasks", { kind: "summarize-conversation", history });
-  const second = await api(page, "POST", "/tasks", { kind: "summarize-conversation", history: history.slice(0, 2) });
+  const { context, page, owner } = await guest(browser);
+  const first = await api(page, "POST", "/tasks", { kind: "summarize-conversation", conversationId: seedConversation(owner, "Trip", LONG) });
+  const second = await api(page, "POST", "/tasks", { kind: "summarize-conversation", conversationId: seedConversation(owner, "Garden", GARDEN) });
   expect(first.status, JSON.stringify(first.body)).toBe(201);
   expect(second.status, JSON.stringify(second.body)).toBe(201);
   const id = first.body.task.id;
@@ -239,10 +229,17 @@ test("Cancel stops a running task, and guests run one task at a time", async ({ 
   await page.goto(`/app/tasks?id=${id}`);
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(view(page)).toHaveAttribute("data-status", "running", { timeout: 20_000 });
-  // Only one guest task at a time.
+  // At most 3 at once: with two more already running (written straight to D1), the next is refused.
+  for (const n of [1, 2]) {
+    d1(
+      `INSERT INTO tasks (id, owner, kind, title, status, input, sources, permissions, estimate, created_at, updated_at)
+       VALUES (${sqlString(`${id}-busy${n}`)}, ${sqlString(owner)}, 'summarize-conversation', 'Busy', 'running', '{}', '[]', '{}', '{}', ${Date.now()}, ${Date.now()})`,
+    );
+  }
   const refused = await api(page, "POST", `/tasks/${second.body.task.id}/approve`);
   expect(refused.status).toBe(429);
-  expect(refused.body.error).toContain("1 task at once");
+  expect(refused.body.error).toContain("3 tasks at once");
+  d1(`DELETE FROM tasks WHERE instr(id, ${sqlString(`${id}-busy`)}) = 1`);
 
   await expect(page.getByTestId("task-step").first()).toHaveAttribute("data-status", /running|done/);
   await page.getByRole("button", { name: "Cancel task" }).click();
@@ -265,8 +262,8 @@ test("Cancel stops a running task, and guests run one task at a time", async ({ 
 
 test("a task that fails at step 2 resumes from step 2 without paying for step 1 again", async ({ browser }) => {
   needsModel();
-  const { context, userId } = await signedIn(browser, "task-resume");
-  const conversationId = seedConversation(userId, "Garden", GARDEN);
+  const { context, owner } = await signedIn(browser, "task-resume");
+  const conversationId = seedConversation(owner, "Garden", GARDEN);
   const page = await context.newPage();
   await page.goto("/app/tasks");
   // testFailStep is accepted only by development Workers: the first run fails at that step.
@@ -281,7 +278,7 @@ test("a task that fails at step 2 resumes from step 2 without paying for step 1 
   await expect(steps.nth(1)).toHaveAttribute("data-status", "failed");
   await expect(steps.nth(2)).toHaveAttribute("data-status", "pending");
   const before = stepRows(id);
-  const ledgerBefore = taskLedger(`user:${userId}`);
+  const ledgerBefore = taskLedger(owner);
   expect(ledgerBefore.n).toBe(1);
 
   await page.getByRole("button", { name: "Resume" }).click();
@@ -293,14 +290,14 @@ test("a task that fails at step 2 resumes from step 2 without paying for step 1 
   expect(after[2]).toMatchObject({ status: "done", attempts: 1 });
   expect(taskRow(id)).toMatchObject({ status: "done", run: 2 });
   // One more AI call (the final summary), not two.
-  expect(taskLedger(`user:${userId}`).n).toBe(2);
+  expect(taskLedger(owner).n).toBe(2);
   await context.close();
 });
 
 test("a blocked site really blocks the step, and the task resumes once it is allowed", async ({ browser }) => {
   needsModel();
-  const { context, userId } = await signedIn(browser, "task-block");
-  const conversationId = seedConversation(userId, "Garden", GARDEN);
+  const { context, owner } = await signedIn(browser, "task-block");
+  const conversationId = seedConversation(owner, "Garden", GARDEN);
   const page = await context.newPage();
   await page.goto(`/app/chat?c=${conversationId}`);
   await page.getByTestId("summarize-task").click();
@@ -332,15 +329,14 @@ test("a blocked site really blocks the step, and the task resumes once it is all
 
 test("'only my files' in the account defaults blocks websites in new tasks", async ({ browser }) => {
   needsModel();
-  const { context, userId } = await signedIn(browser, "task-prefs");
+  const { context, owner } = await signedIn(browser, "task-prefs");
   const page = await context.newPage();
   await page.goto("/app/account");
   await page.getByLabel("Only use my own material by default (no websites)").check();
-  await page.getByLabel("Email me when a task finishes or stops").uncheck();
   await page.getByRole("button", { name: "Save task settings" }).click();
   await expect(page.getByText("Saved. New tasks will use these settings.")).toBeVisible();
 
-  const conversationId = seedConversation(userId, "Garden", GARDEN);
+  const conversationId = seedConversation(owner, "Garden", GARDEN);
   const created = await api(page, "POST", "/tasks", { kind: "summarize-conversation", conversationId });
   expect(created.body.task.permissions.onlyMyFiles).toBe(true);
   expect(created.body.task.emailsUpdates).toBe(false);
@@ -352,10 +348,10 @@ test("'only my files' in the account defaults blocks websites in new tasks", asy
   await context.close();
 });
 
-test("deleting all my data removes tasks and stops a running one", async ({ browser }) => {
+test("deleting everything from this browser removes its tasks and stops a running one", async ({ browser }) => {
   needsModel();
-  const { context, userId } = await signedIn(browser, "task-delete");
-  const conversationId = seedConversation(userId, "Trip", LONG);
+  const { context, owner } = await signedIn(browser, "task-delete");
+  const conversationId = seedConversation(owner, "Trip", LONG);
   const page = await context.newPage();
   await page.goto("/app/tasks");
   const created = await api(page, "POST", "/tasks", { kind: "summarize-conversation", conversationId });
@@ -363,42 +359,47 @@ test("deleting all my data removes tasks and stops a running one", async ({ brow
   expect((await api(page, "POST", `/tasks/${id}/approve`)).status).toBe(200);
   await expect.poll(() => taskRow(id)?.status, { timeout: 20_000 }).toBe("running");
 
-  const deleted = await context.request.post("/api/account/delete", { headers: { Origin: BASE_URL }, data: { confirm: "DELETE" } });
+  const deleted = await context.request.post("/api/browser/delete", { headers: { Origin: BASE_URL }, data: { confirm: "DELETE" } });
   expect(deleted.status()).toBe(200);
-  expect(d1(`SELECT id FROM tasks WHERE user_id = ${sqlString(userId)}`)).toEqual([]);
+  expect(d1(`SELECT id FROM tasks WHERE owner = ${sqlString(owner)}`)).toEqual([]);
   expect(d1(`SELECT task_id FROM task_steps WHERE task_id = ${sqlString(id)}`)).toEqual([]);
-  expect(d1(`SELECT user_id FROM user_prefs WHERE user_id = ${sqlString(userId)}`)).toEqual([]);
+  expect(d1(`SELECT owner FROM browser_prefs WHERE owner = ${sqlString(owner)}`)).toEqual([]);
   // The run notices and stops; whatever it was paying for is recorded without pointing at the person.
   await page.waitForTimeout(8000);
   expect(d1(`SELECT task_id FROM task_steps WHERE task_id = ${sqlString(id)}`)).toEqual([]);
-  expect(d1(`SELECT id FROM ledger WHERE user_id = ${sqlString(userId)} OR subject = ${sqlString(`user:${userId}`)}`)).toEqual([]);
+  expect(d1(`SELECT id FROM ledger WHERE subject = ${sqlString(owner)}`)).toEqual([]);
   await context.close();
 });
 
-test("guest tasks are deleted by the daily clean-up after 7 days; account tasks are kept", async ({ request }) => {
+test("the daily clean-up deletes the data of browsers unseen for 90 days, and keeps everything else", async ({ request }) => {
   const day = 24 * 60 * 60 * 1000;
   const now = Date.now();
-  const rows = [
-    ["oldguest", "guest:e2e-old", null, now - 8 * day],
-    ["newguest", "guest:e2e-new", null, now - 1 * day],
+  // [task id prefix, owner, task age in days, last seen days ago (null = never recorded), kept?]
+  const cases = [
+    ["gone", `guest:e2e-gone-${now}`, 100, 95, false],
+    ["seen", `guest:e2e-seen-${now}`, 100, 1, true],
+    ["young", `guest:e2e-young-${now}`, 10, null, true],
+    ["legacy", `guest:e2e-legacy-${now}`, 100, null, false],
   ] as const;
-  const [user] = d1<{ id: string }>("SELECT id FROM users LIMIT 1");
-  const all = [...rows, ["olduser", `user:${user!.id}`, user!.id, now - 30 * day] as const];
-  for (const [id, owner, userId, created] of all) {
-    const taskId = `${id}${now}`;
+  for (const [prefix, owner, age, seen] of cases) {
+    const taskId = `${prefix}${now}`;
+    const created = now - age * day;
     d1(
-      `INSERT INTO tasks (id, owner, user_id, kind, title, status, input, sources, permissions, estimate, created_at, updated_at)
-       VALUES (${sqlString(taskId)}, ${sqlString(owner)}, ${userId ? sqlString(userId) : "NULL"}, 'summarize-conversation', 'T', 'done',
-         '{}', '[]', '{}', '{}', ${created}, ${created})`,
+      `INSERT INTO tasks (id, owner, kind, title, status, input, sources, permissions, estimate, created_at, updated_at)
+       VALUES (${sqlString(taskId)}, ${sqlString(owner)}, 'summarize-conversation', 'T', 'done', '{}', '[]', '{}', '{}', ${created}, ${created})`,
     );
-    d1(
-      `INSERT INTO task_steps (task_id, idx, title, detail, action, resources, uses_ai, optional) VALUES (${sqlString(taskId)}, 0, 't', 'd', 'final-summary', '[]', 1, 0)`,
-    );
+    d1(`INSERT INTO task_steps (task_id, idx, title, detail, action, resources, uses_ai, optional) VALUES (${sqlString(taskId)}, 0, 't', 'd', 'final-summary', '[]', 1, 0)`);
+    d1(`INSERT INTO conversations (id, owner, title, created_at, updated_at) VALUES (${sqlString(`c-${taskId}`)}, ${sqlString(owner)}, 'C', ${created}, ${created})`);
+    if (seen !== null) d1(`INSERT INTO browsers (owner, last_seen_at) VALUES (${sqlString(owner)}, ${now - seen * day})`);
   }
   // Runs the Worker's scheduled handler, as the daily cron would.
   expect((await request.get(`${BASE_URL}/cdn-cgi/local/scheduled`)).ok()).toBe(true);
-  await expect.poll(() => d1(`SELECT id FROM tasks WHERE id = ${sqlString(`oldguest${now}`)}`).length).toBe(0);
-  expect(d1(`SELECT task_id FROM task_steps WHERE task_id = ${sqlString(`oldguest${now}`)}`)).toEqual([]);
-  expect(d1(`SELECT id FROM tasks WHERE id = ${sqlString(`newguest${now}`)}`)).toHaveLength(1);
-  expect(d1(`SELECT id FROM tasks WHERE id = ${sqlString(`olduser${now}`)}`)).toHaveLength(1);
+  await expect.poll(() => d1(`SELECT id FROM tasks WHERE id = ${sqlString(`gone${now}`)}`).length).toBe(0);
+  for (const [prefix, owner, , , kept] of cases) {
+    const taskId = `${prefix}${now}`;
+    expect(d1(`SELECT id FROM tasks WHERE id = ${sqlString(taskId)}`).length, prefix).toBe(kept ? 1 : 0);
+    expect(d1(`SELECT task_id FROM task_steps WHERE task_id = ${sqlString(taskId)}`).length, prefix).toBe(kept ? 1 : 0);
+    expect(d1(`SELECT id FROM conversations WHERE owner = ${sqlString(owner)}`).length, prefix).toBe(kept ? 1 : 0);
+  }
+  expect(d1(`SELECT owner FROM browsers WHERE owner = ${sqlString(cases[0][1])}`)).toEqual([]);
 });

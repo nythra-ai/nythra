@@ -39,8 +39,9 @@ const vars = {
   TAVILY_API_KEY: providerKey("TAVILY_API_KEY"),
   GOOGLE_API_KEY: providerKey("GOOGLE_API_KEY"),
   ADMIN_EMAILS: "admin-e2e@example.test",
-  // Three test guardians for the 2-of-3 approvals (phase 12).
-  GUARDIAN_EMAILS: "guardian-1-e2e@example.test,guardian-2-e2e@example.test,guardian-3-e2e@example.test",
+  // Test guardians for the 2-of-3 approvals (phase 12), and operators for the sign-in tests: only
+  // admins and guardians can sign in (there are no visitor accounts).
+  GUARDIAN_EMAILS: [1, 2, 3].map((n) => `guardian-${n}-e2e@example.test`).concat([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `operator-${n}-e2e@example.test`)).join(","),
   // Small numbers so tests cannot spend much: 15 cents a day (one research report fits), 4 messages per person.
   TEST_LIMITS: JSON.stringify({ aiBudgetUsdPerDay: 0.15, user: { messagesPerDay: 4 } }),
   // Research tests read the Worker's own test pages (/api/dev/fixtures/…), which are not public.

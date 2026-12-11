@@ -10,6 +10,7 @@ import type { QuotaCheck } from "../lib/quota";
 import { consumeQuota, quotaChecks, refundQuota, QUOTA_LABELS } from "../lib/quota";
 import { nextUtcMidnight, utcDay } from "../lib/time";
 import { prefsOf } from "../tasks/store";
+import { ownerKey } from "../lib/owner";
 import { visibilityCheck } from "../visibility/check";
 
 /** Visibility Check (SEO + AI readiness) and the Full Site Check (Visibility + Shield on one visit). No AI. */
@@ -43,7 +44,7 @@ async function run(c: Context<AppEnv>, full: boolean) {
   const { config } = c.var;
   const report = await visibilityCheck(url, {
     db: c.env.DB,
-    permissions: (await prefsOf(c.env.DB, c.var.session?.user.id ?? null)).permissions,
+    permissions: (await prefsOf(c.env.DB, ownerKey(c))).permissions,
     testHosts: config.isDev ? (c.env.TEST_FETCH_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean) : [],
     origin: config.primaryOrigin ?? new URL(c.req.url).origin,
     googleApiKey: config.googleApiKey,

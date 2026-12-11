@@ -1,0 +1,107 @@
+.overlay,
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.overlay {
+  position: fixed;
+  top: 18px;
+  right: 24px;
+  left: 24px;
+  z-index: 20;
+  /* The header row is mostly empty air over the scene: only its parts take clicks. */
+  pointer-events: none;
+}
+
+.overlay > * {
+  pointer-events: auto;
+}
+
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px 24px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-family: var(--font-display), sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  text-decoration: none;
+}
+
+.mark {
+  width: 22px;
+  height: 28px;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid rgba(237, 232, 245, 0.24);
+  border-radius: 999px;
+  background: rgba(7, 5, 12, 0.5);
+  backdrop-filter: blur(10px);
+}
+
+.link,
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.link:hover,
+.link:focus-visible {
+  background: rgba(237, 232, 245, 0.12);
+  outline: none;
+}
+
+.cta {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.cta:hover,
+.cta:focus-visible {
+  background: #ffffff;
+  outline: none;
+}
+
+@media (max-width: 560px) {
+  .overlay {
+    top: 12px;
+    right: 10px;
+    left: 12px;
+  }
+
+  .brand span {
+    display: none;
+  }
+
+  .link,
+  .cta {
+    padding: 0 10px;
+    letter-spacing: 0.02em;
+  }
+}

@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { parsePermissions } from "@nythra/shared";
 import type { EditTaskRequest, QuotaKind, TaskPrefs, TaskResource, TaskResponse, TasksResponse } from "@nythra/shared";
 import type { AppEnv } from "../lib/app-env";
+import { NO_OWNER, ownerKey, ownerOf } from "../lib/owner";
 import { randomToken } from "../lib/crypto";
 import { GateError, admit, gateOf, requesterOf } from "../lib/gateway";
 import { fail, readJson } from "../lib/http";
@@ -29,7 +30,7 @@ import {
   toSummary,
 } from "../tasks/store";
 import type { TaskRow } from "../tasks/store";
-import { historyFromRows, messagesOf, ownConversation, parseGuestHistory, titleFrom } from "./chat";
+import { historyFromRows, messagesOf, ownConversation } from "./chat";
 
 export const tasks = new Hono<AppEnv>();
 
@@ -37,18 +38,11 @@ const HOUR_MS = 60 * 60 * 1000;
 /** A run that has not moved for this long is checked with Cloudflare, in case it died. */
 const STALE_MS = 5 * 60 * 1000;
 
-/** Whose tasks: "user:<id>", or "guest:<hashed guest cookie>". Null without either. */
-async function ownerOf(c: Context<AppEnv>): Promise<{ owner: string; userId: string | null } | null> {
-  const requester = await requesterOf(c);
-  if (requester.kind === "user") return { owner: `user:${requester.userId}`, userId: requester.userId };
-  return requester.guestKey ? { owner: `guest:${requester.guestKey}`, userId: null } : null;
-}
-
-const NO_OWNER = "Nythra could not tell who you are. Reload the page (cookies must be on) and try again.";
 
 function activeLimit(c: Context<AppEnv>, userId: string | null) {
   const { limits } = c.var.config;
-  return userId ? limits.user.activeTasks : limits.guest.activeTasks;
+  void userId;
+  return limits.user.activeTasks;
 }
 
 async function detail(c: Context<AppEnv>, task: TaskRow) {
@@ -153,7 +147,7 @@ tasks.post("/tasks", async (c) => {
   // Research is not open to guests (their research allowance is 0 in the configuration).
   if (body.kind === "research") {
     const [own] = quotaChecks(await requesterOf(c), "research", config.limits);
-    if (!own || own.limit <= 0) return fail(c, 403, "Sign in to use Research Desk.");
+    if (!own || own.limit <= 0) return fail(c, 503, "Research Desk is not available right now.");
   }
 
   const perOwner = await hitRateLimit(db, "task-plan", who.owner, config.limits.tasks.plansPerHour, HOUR_MS);
@@ -165,16 +159,11 @@ tasks.post("/tasks", async (c) => {
 
   let title: string;
   let turns: Turn[];
-  if (who.userId) {
-    const conversation = await ownConversation(db, who.userId, body.conversationId);
+  {
+    const conversation = await ownConversation(db, who.owner, body.conversationId);
     if (!conversation) return fail(c, 404, "That conversation was not found.");
     title = conversation.title;
     turns = historyFromRows(await messagesOf(db, conversation.id));
-  } else {
-    const history = parseGuestHistory(body.history);
-    if (history === "invalid") return fail(c, 400, "The conversation is not valid or too long.");
-    turns = history;
-    title = titleFrom(history.find((turn) => turn.role === "user")?.content ?? "Conversation");
   }
 
   let plan: Plan;
@@ -183,7 +172,7 @@ tasks.post("/tasks", async (c) => {
   } catch (error) {
     return fail(c, 400, error instanceof Error ? error.message : "There is nothing to summarize yet.");
   }
-  const prefs = await prefsOf(db, who.userId);
+  const prefs = await prefsOf(db, who.owner);
   const estimate = estimatePlan(plan.steps, plan.input);
   // Development only: make the first run fail at a given step, to test Resume.
   const testFailStep =
@@ -208,7 +197,7 @@ tasks.post("/tasks", async (c) => {
         JSON.stringify(plan.sources),
         JSON.stringify(prefs.permissions),
         JSON.stringify(estimate),
-        who.userId && prefs.emailTaskUpdates ? 1 : 0,
+        0,
         testFailStep,
         now,
       ),
@@ -216,7 +205,7 @@ tasks.post("/tasks", async (c) => {
   ]);
 
   // "Start without a plan" is only for small tasks, and only when the person switched the plan off for them.
-  if (body.start === true && who.userId && !prefs.planSmallTasks && isSmallTask(plan.steps, config.limits)) {
+  if (body.start === true && !prefs.planSmallTasks && isSmallTask(plan.steps, config.limits)) {
     const task = (await ownTask(db, who.owner, id))!;
     const refused = await approve(c, task, who.userId);
     if (refused) return refused;
@@ -250,7 +239,7 @@ async function createResearch(c: Context<AppEnv>, who: { owner: string; userId: 
   const input: ResearchInput = { question, subQuestions, ...(testSources.length ? { testSources } : {}) };
   const steps = researchSteps(input);
   const estimate = estimateResearch(steps, planCostUsd);
-  const prefs = await prefsOf(db, who.userId);
+  const prefs = await prefsOf(db, who.owner);
   const sources: TaskResource[] = subQuestions.map((sub) => ({ kind: "web", query: sub.query }));
 
   const id = randomToken(16);
@@ -271,7 +260,7 @@ async function createResearch(c: Context<AppEnv>, who: { owner: string; userId: 
         JSON.stringify(sources),
         JSON.stringify(prefs.permissions),
         JSON.stringify(estimate),
-        who.userId && prefs.emailTaskUpdates ? 1 : 0,
+        0,
         now,
       ),
     ...insertStepStatements(db, id, steps),
@@ -284,17 +273,17 @@ async function createResearch(c: Context<AppEnv>, who: { owner: string; userId: 
 async function createWatcher(c: Context<AppEnv>, who: { owner: string; userId: string | null }, body: Record<string, unknown>) {
   const { config } = c.var;
   const db = c.env.DB;
-  if (!who.userId) return fail(c, 403, "Sign in to use Watchers: they email you and run while you are away.");
+
   const testHosts = config.isDev ? (c.env.TEST_FETCH_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean) : [];
   const draft = parseWatcherRequest(body.watcher, config.limits.watchers.maxUrls, testHosts);
   if (typeof draft === "string") return fail(c, 400, draft);
   const limit = config.limits.user.activeWatchers;
-  if ((await activeWatcherCount(db, who.userId)) >= limit) {
+  if ((await activeWatcherCount(db, who.owner)) >= limit) {
     return fail(c, 429, `You already have ${limit} active watchers. Pause or delete one first.`);
   }
   if (draft.kind === "news" && !config.tavilyKey) return fail(c, 503, "News watching is not available right now.");
   const steps = watcherSteps(draft);
-  const prefs = await prefsOf(db, who.userId);
+  const prefs = await prefsOf(db, who.owner);
   const id = randomToken(16);
   const now = Date.now();
   await db.batch([
@@ -314,7 +303,7 @@ async function createWatcher(c: Context<AppEnv>, who: { owner: string; userId: s
         JSON.stringify(prefs.permissions),
         JSON.stringify(watcherEstimate()),
         // Change emails are on unless the person turned task emails off.
-        prefs.emailTaskUpdates ? 1 : 0,
+        0,
         now,
       ),
     ...insertStepStatements(db, id, steps),
@@ -341,27 +330,25 @@ tasks.get("/tasks", async (c) => {
 });
 
 tasks.get("/tasks/prefs", async (c) => {
-  const { session } = c.var;
-  if (!session) return fail(c, 401, "Sign in to keep task settings.");
-  return c.json<{ prefs: TaskPrefs }>({ prefs: await prefsOf(c.env.DB, session.user.id) });
+  return c.json<{ prefs: TaskPrefs }>({ prefs: await prefsOf(c.env.DB, ownerKey(c)) });
 });
 
 tasks.put("/tasks/prefs", async (c) => {
-  const { session } = c.var;
-  if (!session) return fail(c, 401, "Sign in to keep task settings.");
+  const owner = ownerKey(c);
+  if (!owner) return fail(c, 401, NO_OWNER);
   const body = await readJson(c);
   const permissions = parsePermissions(body?.permissions);
-  if (!body || !permissions || typeof body.planSmallTasks !== "boolean" || typeof body.emailTaskUpdates !== "boolean") {
+  if (!body || !permissions || typeof body.planSmallTasks !== "boolean") {
     return fail(c, 400, "Those settings are not valid. Sites must be host names such as example.com.");
   }
   await c.env.DB.prepare(
-    `INSERT INTO user_prefs (user_id, task_permissions, plan_small_tasks, email_task_updates, updated_at)
-     VALUES (?1, ?2, ?3, ?4, ?5)
-     ON CONFLICT(user_id) DO UPDATE SET task_permissions = ?2, plan_small_tasks = ?3, email_task_updates = ?4, updated_at = ?5`,
+    `INSERT INTO browser_prefs (owner, task_permissions, plan_small_tasks, updated_at)
+     VALUES (?1, ?2, ?3, ?4)
+     ON CONFLICT(owner) DO UPDATE SET task_permissions = ?2, plan_small_tasks = ?3, updated_at = ?4`,
   )
-    .bind(session.user.id, JSON.stringify(permissions), body.planSmallTasks ? 1 : 0, body.emailTaskUpdates ? 1 : 0, Date.now())
+    .bind(owner, JSON.stringify(permissions), body.planSmallTasks ? 1 : 0, Date.now())
     .run();
-  return c.json<{ prefs: TaskPrefs }>({ prefs: await prefsOf(c.env.DB, session.user.id) });
+  return c.json<{ prefs: TaskPrefs }>({ prefs: await prefsOf(c.env.DB, owner) });
 });
 
 tasks.get("/tasks/:id", async (c) => {

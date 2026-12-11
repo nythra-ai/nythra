@@ -6,16 +6,17 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { display, mono } from "@/app/fonts";
 import { FresnelRimMaterial } from "./FresnelRim";
+import { cardScreens } from "./anchors";
 import { updateCarouselMotion } from "./carouselMotion";
 import { WORKSPACES, type Workspace } from "./stage";
 
 export const CARD_W = 2.1;
 export const CARD_H = 1.32;
 const CARD_D = 0.12;
-const TEX_W = 1024;
-const TEX_H = Math.round((TEX_W * CARD_H) / CARD_W);
+export const TEX_W = 1024;
+export const TEX_H = Math.round((TEX_W * CARD_H) / CARD_W);
 
-const uvVertex = /* glsl */ `
+export const uvVertex = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -24,7 +25,7 @@ const uvVertex = /* glsl */ `
 `;
 
 /** Slow, folding colour fields with a faint pattern that hints at what the workspace does. */
-const imageFragment = /* glsl */ `
+export const imageFragment = /* glsl */ `
   uniform float uTime;
   uniform vec3 uA;
   uniform vec3 uB;
@@ -98,7 +99,7 @@ const imageFragment = /* glsl */ `
 `;
 
 /** Card text, smeared sideways while moving, with a band of light that sweeps across on arrival. */
-const textFragment = /* glsl */ `
+export const textFragment = /* glsl */ `
   uniform sampler2D uMap;
   uniform float uOpacity;
   uniform float uSmear;
@@ -157,7 +158,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 }
 
-function drawCard(canvas: HTMLCanvasElement, ws: Workspace, index: number, title: string, bodyPx: number) {
+export function drawCard(canvas: HTMLCanvasElement, ws: Workspace, index: number, title: string, bodyPx: number) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.clearRect(0, 0, TEX_W, TEX_H);
@@ -230,6 +231,8 @@ export function WorkspaceCard({
     done: true,
   });
 
+  const corner = useMemo(() => new THREE.Vector3(), []);
+
   const [texture] = useState(() => {
     const canvas = document.createElement("canvas");
     canvas.width = TEX_W;
@@ -294,6 +297,32 @@ export function WorkspaceCard({
       const vel = reducedMotion ? 0 : Math.max(-4, Math.min(4, motion.vel));
       g.rotation.set(smear * 0.06 + Math.sin(t * 0.5 + index) * 0.015, angle + fan + vel * 0.09, -vel * 0.035);
       g.scale.setScalar(1 + front * 0.07);
+
+      // Publish where the card is on screen, so the page can put a clickable area over it.
+      g.updateWorldMatrix(true, false);
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+        corner.set((cx * CARD_W) / 2, (cy * CARD_H) / 2, 0).applyMatrix4(g.matrixWorld).project(state.camera);
+        const sx = ((corner.x + 1) / 2) * state.size.width;
+        const sy = ((1 - corner.y) / 2) * state.size.height;
+        minX = Math.min(minX, sx);
+        maxX = Math.max(maxX, sx);
+        minY = Math.min(minY, sy);
+        maxY = Math.max(maxY, sy);
+      }
+      let shown = true;
+      for (let node: THREE.Object3D | null = g; node; node = node.parent) if (!node.visible) shown = false;
+      const screen = cardScreens[index]!;
+      screen.x = minX;
+      screen.y = minY;
+      screen.w = maxX - minX;
+      screen.h = maxY - minY;
+      screen.offset = offset;
+      // Cards turned away (behind the chain) are not clickable.
+      screen.shown = shown && Math.cos(angle - position * ((Math.PI * 2) / WORKSPACES.length)) > 0.2;
     }
     if (image.current) {
       image.current.uniforms.uTime.value = t;

@@ -90,7 +90,7 @@ export async function checkTarget(ctx: WatchContext, params: WatchParams, target
   let error: string | null = null;
   if (target === "news" && "topic" in watcherConfig) {
     try {
-      const gate: Gate = { db, config, requester: { kind: "user", userId: row.user_id, ipKey: "watcher" }, waitUntil: ctx.waitUntil };
+      const gate: Gate = { db, config, requester: requesterFor(row), waitUntil: ctx.waitUntil };
       const { response } = await tavilySearch(gate, "watcher.news", {
         query: watcherConfig.topic,
         topic: "news",
@@ -190,7 +190,7 @@ export async function reportCheck(ctx: WatchContext, params: WatchParams): Promi
       ...(hasNews ? [asData("change", { news: "new articles" }, articles.map((article) => `+ ${article.title} (${article.url})`).join("\n"))] : []),
     ].join("\n\n");
     try {
-      const gate: Gate = { db, config, requester: { kind: "user", userId: row.user_id, ipKey: "watcher" }, waitUntil: ctx.waitUntil };
+      const gate: Gate = { db, config, requester: requesterFor(row), waitUntil: ctx.waitUntil };
       const call = await startAi(gate, {
         feature: "watcher.summary",
         role: "default",
@@ -237,13 +237,19 @@ export async function reportCheck(ctx: WatchContext, params: WatchParams): Promi
   ]);
 }
 
+/** Whose budget line a watcher's calls go on: its account, or the guest who made it. */
+function requesterFor(row: WatcherRow): Gate["requester"] {
+  return row.user_id ? { kind: "user", userId: row.user_id, ipKey: "watcher" } : { kind: "guest", guestKey: row.owner.slice("guest:".length), ipKey: "watcher" };
+}
+
 type NewEvent = Pick<WatcherEvent, "kind" | "title" | "summary" | "details"> & { model: string | null; costUsd: number };
 
 async function addEvent(ctx: WatchContext, config: Config, row: WatcherRow, event: NewEvent) {
   const db = ctx.env.DB;
   const id = randomToken(16);
   let emailed = 0;
-  if (row.email_updates === 1 && config.sessionSecret) {
+  // Email goes to accounts only; a guest's changes wait in the inbox of the browser that made the watcher.
+  if (row.email_updates === 1 && row.user_id && config.sessionSecret) {
     const user = await db.prepare("SELECT email FROM users WHERE id = ?1").bind(row.user_id).first<{ email: string }>();
     if (user) {
       const origin = config.primaryOrigin ?? "";
@@ -269,8 +275,8 @@ async function addEvent(ctx: WatchContext, config: Config, row: WatcherRow, even
   }
   await db
     .prepare(
-      "INSERT INTO watcher_events (id, watcher_id, user_id, kind, title, summary, details, model, cost_usd, emailed, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+      "INSERT INTO watcher_events (id, watcher_id, owner, user_id, kind, title, summary, details, model, cost_usd, emailed, created_at) VALUES (?1, ?2, ?12, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
     )
-    .bind(id, row.id, row.user_id, event.kind, event.title, event.summary, JSON.stringify(event.details), event.model, event.costUsd, emailed, Date.now())
+    .bind(id, row.id, row.user_id, event.kind, event.title, event.summary, JSON.stringify(event.details), event.model, event.costUsd, emailed, Date.now(), row.owner)
     .run();
 }

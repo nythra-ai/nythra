@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { sceneAnchors } from "./anchors";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Crystals } from "./Crystals";
 import { createRandom } from "./GoldDust";
@@ -232,6 +233,8 @@ export function Reactor({ reducedMotion, light }: { reducedMotion: boolean; ligh
   const floorUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
   const crystalCount = light ? 380 : 720;
 
+  const crown = useMemo(() => new THREE.Vector3(), []);
+
   useFrame((state) => {
     const ph = phases(scrollProgress());
     // The room stays in view under water until the veil falls, so the cables keep hanging into the sea.
@@ -243,6 +246,10 @@ export function Reactor({ reducedMotion, light }: { reducedMotion: boolean; ligh
       // and stops partway, with the room above and its cables reaching down into the water.
       outer.current.position.y =
         VIEW_CENTER_Y + (portrait ? 0.35 : 0.05) - (1 - ph.leave) * frame.h * 1.7 + sunk * frame.h * 1.9;
+      // Tell the carousel's chain where the crown is, so it always runs into it.
+      outer.current.updateMatrixWorld();
+      sceneAnchors.crownY = outer.current.localToWorld(crown.set(0, TOP_Y + 0.2, 0)).y;
+      sceneAnchors.crownShown = shown;
     }
     if (turn.current) {
       const idle = reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 0.2) * 0.05;

@@ -1,0 +1,330 @@
+.main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 24px 0;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 32px;
+  align-items: center;
+  min-height: min(640px, calc(100svh - 90px));
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Side by side, the canvas can reach up beside the text so the chain comes from higher. */
+@media (min-width: 901px) {
+  .canvas {
+    top: -60px;
+  }
+}
+
+.crumb {
+  margin-bottom: 18px;
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.crumb a {
+  color: var(--ink);
+}
+
+.title {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(36px, 5.4vw, 64px);
+  font-weight: 700;
+  line-height: 1.02;
+}
+
+.headline {
+  margin-top: 14px;
+  font-size: clamp(19px, 2vw, 23px);
+  line-height: 1.35;
+}
+
+.intro {
+  max-width: 560px;
+  margin-top: 16px;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.primary {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.secondary {
+  border: 1px solid rgba(237, 232, 245, 0.3);
+  color: var(--ink);
+}
+
+.primary:hover {
+  background: #ffffff;
+}
+
+.secondary:hover {
+  border-color: rgba(237, 232, 245, 0.6);
+}
+
+.visual {
+  position: relative;
+  height: min(520px, 62vw);
+  min-height: 320px;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  /* The chain fades in from above instead of being cut by the edge of the canvas. */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 84%, transparent 100%);
+}
+
+.staticCard {
+  position: absolute;
+  inset: 12% 8%;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid rgba(237, 232, 245, 0.28);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(237, 232, 245, 0.1), rgba(237, 232, 245, 0.03));
+  text-align: center;
+}
+
+:global(html:not([data-scene="on"])) .staticCard {
+  display: flex;
+}
+
+:global(html:not([data-scene="on"])) .canvas {
+  display: none;
+}
+
+.staticCount {
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.staticName {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(26px, 3.4vw, 40px);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.staticLine {
+  max-width: 420px;
+  font-family: var(--font-mono), monospace;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.section {
+  margin-top: 72px;
+}
+
+.section h2,
+.cta h2 {
+  margin-bottom: 18px;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-weight: 700;
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+  max-width: 820px;
+  padding-left: 20px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.steps {
+  display: grid;
+  gap: 14px;
+  max-width: 820px;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  font-size: 17px;
+  line-height: 1.6;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step, decimal-leading-zero);
+  font-family: var(--font-mono), monospace;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--lavender);
+}
+
+.shot {
+  margin: 0 0 32px;
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 720px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid rgba(237, 232, 245, 0.14);
+  border-radius: 16px;
+}
+
+.shot figcaption {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+}
+
+@media (max-width: 800px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+.more {
+  margin-top: 14px;
+  font-size: 15px;
+}
+
+.more a {
+  color: var(--ink);
+}
+
+.cta {
+  margin-top: 80px;
+  padding: 36px;
+  border: 1px solid rgba(237, 232, 245, 0.14);
+  border-radius: 22px;
+  background: #120d1c;
+}
+
+.cta p {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.neighbours {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 40px;
+  font-family: var(--font-mono), monospace;
+  font-size: 15px;
+}
+
+.neighbours a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 36px;
+  list-style: none;
+}
+
+.tile {
+  display: grid;
+  gap: 10px;
+  height: 100%;
+  padding: 24px;
+  border: 1px solid rgba(237, 232, 245, 0.14);
+  border-radius: 18px;
+  background: #120d1c;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.tile:hover {
+  border-color: rgba(237, 232, 245, 0.4);
+}
+
+.tileName {
+  font-family: var(--font-display), sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.tileLine {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.tool {
+  margin-top: 40px;
+  padding: 28px 28px 32px;
+  border: 1px solid rgba(237, 232, 245, 0.14);
+  border-radius: 24px;
+  background: rgba(18, 13, 28, 0.6);
+  scroll-margin-top: 24px;
+}
+
+.tool > h2 {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-weight: 700;
+}
+
+.toolNote {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .tool {
+    padding: 20px 16px 24px;
+  }
+}

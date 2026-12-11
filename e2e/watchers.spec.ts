@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { TaskDetail } from "@nythra/shared";
-import { BASE_URL, d1, hasProviderKey, signIn, sqlString, uniqueEmail, uniqueIp, useClientIp } from "./support/auth";
+import { BASE_URL, d1, hasProviderKey, sqlString, uniqueIp, useClientIp , visitor } from "./support/auth";
 
 // Watchers against a site the tests control (e2e/support/test-site.mjs, port 8790), real Workflows,
 // the real cron dispatcher, and the real model for summaries.
@@ -38,15 +38,14 @@ const pricing = (trial: string, stamp: string) => `<!doctype html><html><head><t
 </body></html>`;
 
 async function signedIn(browser: Browser, label: string) {
-  const email = uniqueEmail(label);
+  void label;
   const ip = uniqueIp();
   const context = await browser.newContext();
   await useClientIp(context, ip);
-  await signIn(context.request, email, ip);
-  const [user] = d1<{ id: string }>(`SELECT id FROM users WHERE email = ${sqlString(email)}`);
+  const owner = await visitor(context, ip);
   const page = await context.newPage();
   await page.goto("/app/watchers");
-  return { context, page, email, userId: user!.id };
+  return { context, page, owner };
 }
 
 async function api<T = { task: TaskDetail }>(page: Page, method: string, path: string, body?: unknown) {
@@ -93,11 +92,10 @@ async function runCron(id: string) {
   return watcherRow(id)!;
 }
 
-const outbox = (email: string) => d1<{ subject: string; body: string }>(`SELECT subject, body FROM dev_outbox WHERE to_email = ${sqlString(email)} ORDER BY created_at`);
 
-test("a watcher reports a real change by email and inbox, and ignores cosmetic ones", async ({ browser }) => {
+test("a watcher reports a real change in the inbox, and ignores cosmetic ones", async ({ browser }) => {
   needsModel();
-  const { context, page, email } = await signedIn(browser, "watch-change");
+  const { context, page, owner } = await signedIn(browser, "watch-change");
   const name = `pricing-${Date.now()}`;
   await setPage(name, pricing("Free trial: 14 days.", "Updated: Dec 10, 2026 10:42 · 1,204 views"));
 
@@ -110,7 +108,7 @@ test("a watcher reports a real change by email and inbox, and ignores cosmetic o
   await expect(page.getByTestId("plan-estimate")).toContainText("$0.0000");
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByTestId("task-view")).toHaveAttribute("data-status", "done", { timeout: 60_000 });
-  const id = d1<{ id: string }>(`SELECT w.id FROM watchers w JOIN users u ON u.id = w.user_id WHERE u.email = ${sqlString(email)}`)[0]!.id;
+  const id = d1<{ id: string }>(`SELECT id FROM watchers WHERE owner = ${sqlString(owner)}`)[0]!.id;
 
   // Only dates, times and counters change: no change is reported.
   await setPage(name, pricing("Free trial: 14 days.", "Updated: 11 December 2026 3:05 pm · 1,318 views"));
@@ -131,28 +129,13 @@ test("a watcher reports a real change by email and inbox, and ignores cosmetic o
   await expect(event.getByTestId("event-diff")).toContainText("+ Free trial: 30 days, no card needed.");
   await expect(page.getByTestId("inbox-unread")).toHaveText("1 unread");
 
-  const mail = outbox(email).find((message) => message.subject === "Changed: Example pricing");
-  expect(mail).toBeTruthy();
-  expect(mail!.body).toContain(`${SITE}/pages/${name}`);
-  const unsubscribe = /\/app\/unsubscribe\?w=[^\s]+/.exec(mail!.body)![0];
-
-  // The unsubscribe link in the email stops that watcher's emails, without signing in.
-  const stranger = await browser.newContext();
-  const strangerPage = await stranger.newPage();
-  await strangerPage.goto(unsubscribe);
-  await strangerPage.getByRole("button", { name: "Stop these emails" }).click();
-  await expect(strangerPage.getByTestId("unsubscribe-result")).toContainText("“Example pricing” will not email you any more.");
-  expect(watcherRow(id)!.email_updates).toBe(0);
-  // A forged link does nothing.
-  await strangerPage.goto(unsubscribe.replace(/t=[0-9a-f]{4}/, "t=0000"));
-  await strangerPage.getByRole("button", { name: "Stop these emails" }).click();
-  await expect(strangerPage.getByTestId("unsubscribe-result")).toHaveText("This link is not valid.");
-  await stranger.close();
+  // No email: there are no accounts, so changes live in this browser's inbox.
+  expect(d1<{ emailed: number }>(`SELECT emailed FROM watcher_events WHERE watcher_id = ${sqlString(id)}`).map((row) => row.emailed)).toEqual([0]);
   await context.close();
 });
 
-test("create, pause, resume and delete; at most 3 active watchers; deleting data removes them", async ({ browser }) => {
-  const { context, page, userId } = await signedIn(browser, "watch-manage");
+test("create, pause, resume and delete; at most 3 active watchers; deleting this browser's data removes them", async ({ browser }) => {
+  const { context, page, owner } = await signedIn(browser, "watch-manage");
   const ids: string[] = [];
   for (let index = 0; index < 3; index++) {
     const name = `manage-${Date.now()}-${index}`;
@@ -195,17 +178,17 @@ test("create, pause, resume and delete; at most 3 active watchers; deleting data
   }
   await other.context.close();
 
-  // "Delete all my data" removes watchers, their snapshots and their events.
-  const deleted = await context.request.post("/api/account/delete", { headers: { Origin: BASE_URL }, data: { confirm: "DELETE" } });
+  // "Delete everything from this browser" removes watchers, their snapshots and their events.
+  const deleted = await context.request.post("/api/browser/delete", { headers: { Origin: BASE_URL }, data: { confirm: "DELETE" } });
   expect(deleted.status()).toBe(200);
-  expect(d1(`SELECT id FROM watchers WHERE user_id = ${sqlString(userId)}`)).toEqual([]);
-  expect(d1(`SELECT id FROM watcher_events WHERE user_id = ${sqlString(userId)}`)).toEqual([]);
+  expect(d1(`SELECT id FROM watchers WHERE owner = ${sqlString(owner)}`)).toEqual([]);
+  expect(d1(`SELECT id FROM watcher_events WHERE owner = ${sqlString(owner)}`)).toEqual([]);
   expect(d1(`SELECT target FROM watcher_snapshots WHERE ${ids.map((id) => `watcher_id = ${sqlString(id)}`).join(" OR ")}`)).toEqual([]);
   await context.close();
 });
 
 test("a page robots.txt forbids is never read, and no watcher is made for it", async ({ browser }) => {
-  const { context, page, email } = await signedIn(browser, "watch-robots");
+  const { context, page, owner } = await signedIn(browser, "watch-robots");
   const path = `/private/secret-${Date.now()}`;
   const created = await api(page, "POST", "/tasks", { kind: "watcher", watcher: { kind: "page", urls: [`${SITE}${path}`], schedule: "daily" } });
   expect(created.status).toBe(201);
@@ -216,12 +199,12 @@ test("a page robots.txt forbids is never read, and no watcher is made for it", a
   await expect(page.getByTestId("task-step").first()).toHaveAttribute("data-status", "blocked");
   const hits = (await (await fetch(`${SITE}/__hits?path=${encodeURIComponent(path)}`)).json()) as { hits: number };
   expect(hits.hits).toBe(0);
-  expect(d1(`SELECT w.id FROM watchers w JOIN users u ON u.id = w.user_id WHERE u.email = ${sqlString(email)}`)).toEqual([]);
+  expect(d1(`SELECT id FROM watchers WHERE owner = ${sqlString(owner)}`)).toEqual([]);
   await context.close();
 });
 
 test("checks are put off honestly while paused, and a watcher that keeps failing pauses itself and says so", async ({ browser }) => {
-  const { context, page, email } = await signedIn(browser, "watch-fail");
+  const { context, page } = await signedIn(browser, "watch-fail");
   const name = `failing-${Date.now()}`;
   await setPage(name, pricing("Free trial: 14 days.", ""));
   const id = await createWatcher(page, `${SITE}/pages/${name}`, "Soon broken");
@@ -231,7 +214,7 @@ test("checks are put off honestly while paused, and a watcher that keeps failing
   expect((await runCron(id)).last_result).toBe("Put off: Nythra is paused by its operator. The check will run when it is back.");
   d1("DELETE FROM settings");
 
-  // The page disappears: three failed checks in a row pause the watcher, with an inbox entry and an email.
+  // The page disappears: three failed checks in a row pause the watcher, with an inbox entry.
   await fetch(`${SITE}/pages/${name}`, { method: "PUT", body: "" });
   for (let attempt = 1; attempt <= 3; attempt++) {
     const row = await runCron(id);
@@ -242,7 +225,6 @@ test("checks are put off honestly while paused, and a watcher that keeps failing
   await page.goto(`/app/watchers?id=${id}`);
   await expect(page.getByTestId("watcher-status")).toHaveText("Paused after failures");
   await expect(page.getByTestId("inbox-event").first()).toContainText("Paused after 3 failed checks: Soon broken");
-  expect(outbox(email).some((message) => message.subject === "Paused after 3 failed checks: Soon broken")).toBe(true);
   await context.close();
 });
 

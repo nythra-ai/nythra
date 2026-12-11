@@ -103,19 +103,26 @@ export function clearSessionCookie(c: Context<AppEnv>) {
   deleteCookie(c, SESSION_COOKIE, { prefix: "host", httpOnly: true, sameSite: "Lax" });
 }
 
+/** How long the browser cookie lives without a visit (the most browsers allow); each page load renews it. */
+const BROWSER_COOKIE_SECONDS = 400 * 24 * 60 * 60;
+
 /**
- * A random, signed guest id for guest quotas (phase 03). It holds no personal data and is
- * never linked to an account when the guest signs in.
+ * The browser's id: random, signed, no personal data. There are no visitor accounts, so this cookie is
+ * what owns a visitor's conversations, tasks, watchers and saved results. Made on the first request;
+ * `renew` sets it again so it keeps living while the browser keeps coming back.
  */
-export async function ensureGuestCookie(c: Context<AppEnv>): Promise<void> {
+export async function browserCookie(c: Context<AppEnv>, renew: boolean): Promise<string | null> {
   const secret = c.var.config.sessionSecret;
-  if (!secret) return;
+  if (!secret) return null;
   const existing = await getSignedCookie(c, secret, GUEST_COOKIE, "host");
-  if (typeof existing === "string" && existing.length > 0) return;
-  await setSignedCookie(c, GUEST_COOKIE, randomToken(18), secret, {
-    prefix: "host",
-    httpOnly: true,
-    sameSite: "Lax",
-    maxAge: Math.floor(SESSION_MS / 1000),
-  });
+  const value = typeof existing === "string" && existing.length > 0 ? existing : null;
+  if (value && !renew) return value;
+  const id = value ?? randomToken(18);
+  await setSignedCookie(c, GUEST_COOKIE, id, secret, { prefix: "host", httpOnly: true, sameSite: "Lax", maxAge: BROWSER_COOKIE_SECONDS });
+  return id;
+}
+
+/** Kept for callers that only need the cookie to exist. */
+export async function ensureGuestCookie(c: Context<AppEnv>): Promise<void> {
+  await browserCookie(c, false);
 }

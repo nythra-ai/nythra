@@ -4,19 +4,20 @@ import type { LibraryItemSummary, LibraryKind, LibraryResponse } from "@nythra/s
 import type { AppEnv } from "../lib/app-env";
 import { randomToken, sha256Hex } from "../lib/crypto";
 import { fail, readJson } from "../lib/http";
+import { NO_OWNER, ownerOf } from "../lib/owner";
 import { canonicalJson, checkSeal, contentHash, signItem, verifyItem } from "../library/seal";
 import { PAGE_HEADERS, notFoundPage, renderItemPage } from "../library/render";
 
 /** Library: results a signed-in person saved, and their share links. */
 export const library = new Hono<AppEnv>();
 
-const SIGN_IN = "Sign in to use the Library.";
 /** Kinds only the Worker can produce: they must arrive with a valid seal. */
 const SERVER_ONLY: LibraryKind[] = ["visibility-report", "design-review"];
 
 export type ItemRow = {
   id: string;
-  user_id: string;
+  owner: string;
+  user_id: string | null;
   workspace: string;
   kind: LibraryKind;
   title: string;
@@ -31,7 +32,8 @@ export type ItemRow = {
 
 const fieldsOf = (row: ItemRow) => ({
   id: row.id,
-  userId: row.user_id,
+  // Signed with the account id for accounts (as before guests could save), the owner key for guests.
+  userId: row.user_id ?? row.owner,
   kind: row.kind,
   origin: row.origin,
   producedAt: row.produced_at,
@@ -69,21 +71,23 @@ export function contentProblem(kind: LibraryKind, content: unknown): string | nu
   }
 }
 
+const itemLimit = (c: { var: AppEnv["Variables"] }, owner: string) => (void owner, c.var.config.limits.library.itemsPerBrowser);
+
 library.get("/library", async (c) => {
-  const { session, config } = c.var;
-  if (!session) return fail(c, 401, SIGN_IN);
+  const who = await ownerOf(c);
+  if (!who) return fail(c, 401, NO_OWNER);
   const q = (c.req.query("q") ?? "").trim().slice(0, 100);
   const workspace = c.req.query("workspace") ?? "";
   const { results } = await c.env.DB.prepare(
     `SELECT i.id, i.workspace, i.kind, i.title, i.bytes, i.origin, i.produced_at, i.created_at, s.created_at AS shared_at, s.views
      FROM library_items i LEFT JOIN shares s ON s.item_id = i.id
-     WHERE i.user_id = ?1 AND (?2 = '' OR instr(lower(i.title), lower(?2)) > 0) AND (?3 = '' OR i.workspace = ?3)
+     WHERE i.owner = ?1 AND (?2 = '' OR instr(lower(i.title), lower(?2)) > 0) AND (?3 = '' OR i.workspace = ?3)
      ORDER BY i.created_at DESC`,
   )
-    .bind(session.user.id, q, workspace)
+    .bind(who.owner, q, workspace)
     .all<Omit<ItemRow, "content" | "content_hash" | "signature" | "user_id"> & { shared_at: number | null; views: number | null }>();
   return c.json<LibraryResponse>({
-    limit: config.limits.library.itemsPerUser,
+    limit: itemLimit(c, who.owner),
     items: results.map<LibraryItemSummary>((row) => ({
       id: row.id,
       workspace: row.workspace as LibraryItemSummary["workspace"],
@@ -99,8 +103,9 @@ library.get("/library", async (c) => {
 });
 
 library.post("/library", async (c) => {
-  const { session, config } = c.var;
-  if (!session) return fail(c, 401, SIGN_IN);
+  const { config } = c.var;
+  const who = await ownerOf(c);
+  if (!who) return fail(c, 401, NO_OWNER);
   const secret = config.sessionSecret!;
   const body = await readJson(c);
   const kind = body?.kind;
@@ -114,8 +119,8 @@ library.post("/library", async (c) => {
   if (kind === "research-report") {
     // Read from the finished task itself: nothing the browser sends is trusted.
     const taskId = typeof body?.taskId === "string" ? body.taskId.slice(0, 64) : "";
-    const task = await c.env.DB.prepare("SELECT title, report, finished_at FROM tasks WHERE id = ?1 AND user_id = ?2 AND kind = 'research' AND status = 'done'")
-      .bind(taskId, session.user.id)
+    const task = await c.env.DB.prepare("SELECT title, report, finished_at FROM tasks WHERE id = ?1 AND owner = ?2 AND kind = 'research' AND status = 'done'")
+      .bind(taskId, who.owner)
       .first<{ title: string; report: string | null; finished_at: number | null }>();
     if (!task?.report) return fail(c, 404, "That research report was not found.");
     content = JSON.parse(task.report);
@@ -141,29 +146,32 @@ library.post("/library", async (c) => {
 
   const id = randomToken(12);
   const hash = await contentHash(content);
-  const signature = await signItem(secret, { id, userId: session.user.id, kind, origin, producedAt, contentHash: hash });
+  const signer = who.userId ?? who.owner;
+  const signature = await signItem(secret, { id, userId: signer, kind, origin, producedAt, contentHash: hash });
+  const limit = itemLimit(c, who.owner);
   // The count check and the insert are one statement, so two saves at once cannot pass the limit.
   const inserted = await c.env.DB.prepare(
-    `INSERT INTO library_items (id, user_id, workspace, kind, title, content, bytes, origin, produced_at, created_at, content_hash, signature)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
-     WHERE (SELECT COUNT(*) FROM library_items WHERE user_id = ?2) < ?13`,
+    `INSERT INTO library_items (id, owner, user_id, workspace, kind, title, content, bytes, origin, produced_at, created_at, content_hash, signature)
+     SELECT ?1, ?14, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
+     WHERE (SELECT COUNT(*) FROM library_items WHERE owner = ?14) < ?13`,
   )
-    .bind(id, session.user.id, LIBRARY_KINDS[kind].workspace, kind, title, json, bytes, origin, producedAt, now, hash, signature, config.limits.library.itemsPerUser)
+    .bind(id, who.userId, LIBRARY_KINDS[kind].workspace, kind, title, json, bytes, origin, producedAt, now, hash, signature, limit, who.owner)
     .run();
-  if (!inserted.meta.changes) return fail(c, 409, `Your Library is full (${config.limits.library.itemsPerUser} results). Delete something to make room.`);
+  if (!inserted.meta.changes) return fail(c, 409, `Your Library is full (${limit} results). Delete something to make room.`);
   return c.json({ id, origin }, 201);
 });
 
-async function ownItem(c: { env: AppEnv["Bindings"] }, id: string, userId: string) {
+async function ownItem(c: { env: AppEnv["Bindings"] }, id: string, owner: string) {
   if (id.length > 64) return null;
-  return c.env.DB.prepare("SELECT * FROM library_items WHERE id = ?1 AND user_id = ?2").bind(id, userId).first<ItemRow>();
+  return c.env.DB.prepare("SELECT * FROM library_items WHERE id = ?1 AND owner = ?2").bind(id, owner).first<ItemRow>();
 }
 
 /** The owner's preview: the same page a share link shows. */
 library.get("/library/:id/view", async (c) => {
-  const { session, config } = c.var;
-  if (!session) return new Response(notFoundPage(), { status: 404, headers: PAGE_HEADERS });
-  const row = await ownItem(c, c.req.param("id"), session.user.id);
+  const { config } = c.var;
+  const who = await ownerOf(c);
+  if (!who) return new Response(notFoundPage(), { status: 404, headers: PAGE_HEADERS });
+  const row = await ownItem(c, c.req.param("id"), who.owner);
   if (!row) return new Response(notFoundPage(), { status: 404, headers: PAGE_HEADERS });
   const verified = await verifyItem(config.sessionSecret!, fieldsOf(row));
   const html = renderItemPage(
@@ -174,12 +182,12 @@ library.get("/library/:id/view", async (c) => {
 });
 
 library.delete("/library/:id", async (c) => {
-  const { session } = c.var;
-  if (!session) return fail(c, 401, SIGN_IN);
+  const who = await ownerOf(c);
+  if (!who) return fail(c, 401, NO_OWNER);
   const id = c.req.param("id");
   const [, removed] = await c.env.DB.batch([
-    c.env.DB.prepare("DELETE FROM shares WHERE item_id = ?1 AND user_id = ?2").bind(id, session.user.id),
-    c.env.DB.prepare("DELETE FROM library_items WHERE id = ?1 AND user_id = ?2").bind(id, session.user.id),
+    c.env.DB.prepare("DELETE FROM shares WHERE item_id = ?1 AND owner = ?2").bind(id, who.owner),
+    c.env.DB.prepare("DELETE FROM library_items WHERE id = ?1 AND owner = ?2").bind(id, who.owner),
   ]);
   if (!removed?.meta.changes) return fail(c, 404, "Not found");
   return c.json({ ok: true });
@@ -187,23 +195,24 @@ library.delete("/library/:id", async (c) => {
 
 /** A new public link (replacing any earlier one). The token is shown once; only its hash is kept. */
 library.post("/library/:id/share", async (c) => {
-  const { session, config } = c.var;
-  if (!session) return fail(c, 401, SIGN_IN);
-  const row = await ownItem(c, c.req.param("id"), session.user.id);
+  const { config } = c.var;
+  const who = await ownerOf(c);
+  if (!who) return fail(c, 401, NO_OWNER);
+  const row = await ownItem(c, c.req.param("id"), who.owner);
   if (!row) return fail(c, 404, "Not found");
   const token = randomToken(24);
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM shares WHERE item_id = ?1").bind(row.id),
-    c.env.DB.prepare("INSERT INTO shares (token_hash, item_id, user_id, created_at) VALUES (?1, ?2, ?3, ?4)").bind(await sha256Hex(token), row.id, session.user.id, Date.now()),
+    c.env.DB.prepare("INSERT INTO shares (token_hash, item_id, owner, created_at) VALUES (?1, ?2, ?3, ?4)").bind(await sha256Hex(token), row.id, who.owner, Date.now()),
   ]);
   const origin = config.primaryOrigin ?? new URL(c.req.url).origin;
   return c.json({ url: `${origin}/s/${token}` }, 201);
 });
 
 library.delete("/library/:id/share", async (c) => {
-  const { session } = c.var;
-  if (!session) return fail(c, 401, SIGN_IN);
-  await c.env.DB.prepare("DELETE FROM shares WHERE item_id = ?1 AND user_id = ?2").bind(c.req.param("id"), session.user.id).run();
+  const who = await ownerOf(c);
+  if (!who) return fail(c, 401, NO_OWNER);
+  await c.env.DB.prepare("DELETE FROM shares WHERE item_id = ?1 AND owner = ?2").bind(c.req.param("id"), who.owner).run();
   return c.json({ ok: true });
 });
 

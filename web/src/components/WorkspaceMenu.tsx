@@ -19,6 +19,7 @@ import styles from "./WorkspaceMenu.module.css";
 export function WorkspaceMenu() {
   const menu = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const more = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     let current = -1;
@@ -37,6 +38,11 @@ export function WorkspaceMenu() {
       const index = Math.round(carouselPosition(p));
       if (index === current || !list.current) return;
       current = index;
+      const ws = WORKSPACES[index];
+      if (more.current && ws) {
+        more.current.href = `/features/${ws.slug}`;
+        more.current.textContent = `Explore ${ws.name} →`;
+      }
       list.current.querySelectorAll("button").forEach((button, i) => {
         if (i === index) button.setAttribute("aria-current", "true");
         else button.removeAttribute("aria-current");
@@ -59,6 +65,9 @@ export function WorkspaceMenu() {
           </li>
         ))}
       </ul>
+      <a ref={more} className={styles.more} href={`/features/${WORKSPACES[0]!.slug}`} data-testid="explore-current">
+        Explore {WORKSPACES[0]!.name} →
+      </a>
     </nav>
   );
 }

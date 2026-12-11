@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page, type Request } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
-import { d1, signIn, sqlString, uniqueEmail, uniqueIp, useClientIp } from "./support/auth";
+import { d1, sqlString, uniqueIp, useClientIp, visitor } from "./support/auth";
 
 // Shield against sites the tests control (e2e/support/test-site.mjs: :8790 good headers, :8791 bad),
 // one real public site, real OSV.dev advisories, and browser-only checks.
@@ -20,18 +20,17 @@ test.beforeEach(() => resetDay());
 test.afterAll(() => resetDay());
 
 async function signedIn(browser: Browser, label: string) {
-  const email = uniqueEmail(label);
+  void label;
   const ip = uniqueIp();
   const context = await browser.newContext({ acceptDownloads: true });
   await useClientIp(context, ip);
-  await signIn(context.request, email, ip);
-  const [user] = d1<{ id: string }>(`SELECT id FROM users WHERE email = ${sqlString(email)}`);
+  const owner = await visitor(context, ip);
   const page = await context.newPage();
   const requests: { url: string; body: string }[] = [];
   page.on("request", (request: Request) => requests.push({ url: request.url(), body: request.postData() ?? "" }));
   await page.goto("/app/shield");
   await expect(page.getByRole("heading", { name: "Shield" })).toBeVisible();
-  return { context, page, requests, userId: user!.id };
+  return { context, page, requests, owner };
 }
 
 const report = (page: Page) => page.getByTestId("shield-report");
@@ -185,28 +184,14 @@ test("the Prompt Injection Scanner finds hidden instructions in text and on a pa
   await context.close();
 });
 
-test("server checks need an account and keep to the daily allowance; passive only", async ({ browser }) => {
-  const guest = await browser.newContext();
-  await useClientIp(guest, uniqueIp());
-  const guestPage = await guest.newPage();
-  await guestPage.goto("/app/shield");
-  await expect(guestPage.getByTestId("shield-sign-in")).toBeVisible();
-  const refused = await guestPage.evaluate(() =>
-    fetch("/api/shield/site-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: "https://example.com" }) }).then((response) => response.status),
-  );
-  expect(refused).toBe(403);
-  // Browser-only checks still work for guests.
-  await guestPage.getByRole("tab", { name: "Secret leaks" }).click();
-  await expect(guestPage.getByLabel("Paste code, a config file or a log")).toBeVisible();
-  await guest.close();
-
-  const { context, page, userId } = await signedIn(browser, "shield-quota");
-  d1(`INSERT INTO quota_usage (subject, kind, day, count) VALUES (${sqlString(`user:${userId}`)}, 'shieldChecks', '${new Date().toISOString().slice(0, 10)}', 5)`);
+test("server checks work without signing in, keep to the daily allowance, and stay passive", async ({ browser }) => {
+  const { context, page, owner } = await signedIn(browser, "shield-quota");
+  d1(`INSERT INTO quota_usage (subject, kind, day, count) VALUES (${sqlString(owner)}, 'shieldChecks', '${new Date().toISOString().slice(0, 10)}', 5)`);
   await page.getByLabel("Address of your site").fill("http://127.0.0.1:8790/headers/good");
   await page.getByRole("button", { name: "Check the site" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "You have used all 5 shield checks for today." })).toBeVisible();
   // Private and non-web addresses are refused (and give the check back).
-  d1(`DELETE FROM quota_usage WHERE subject = ${sqlString(`user:${userId}`)}`);
+  d1(`DELETE FROM quota_usage WHERE subject = ${sqlString(owner)}`);
   for (const url of ["http://192.168.1.1/", "ftp://example.com/", "http://localhost:8080/"]) {
     const status = await page.evaluate(
       (target) => fetch("/api/shield/site-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: target }) }).then((response) => response.status),
@@ -214,6 +199,6 @@ test("server checks need an account and keep to the daily allowance; passive onl
     );
     expect(status, url).toBe(422);
   }
-  expect(d1<{ count: number }>(`SELECT count FROM quota_usage WHERE subject = ${sqlString(`user:${userId}`)} AND kind = 'shieldChecks'`)[0]?.count ?? 0).toBe(0);
+  expect(d1<{ count: number }>(`SELECT count FROM quota_usage WHERE subject = ${sqlString(owner)} AND kind = 'shieldChecks'`)[0]?.count ?? 0).toBe(0);
   await context.close();
 });

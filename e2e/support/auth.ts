@@ -12,6 +12,11 @@ export const DUMMY_TURNSTILE_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 
 const API_DIR = path.resolve(__dirname, "../../api");
 
+/** One of the operator addresses the e2e Worker lets sign in (GUARDIAN_EMAILS in api/scripts/e2e-serve.mjs). */
+export function operatorEmail(n: number): string {
+  return `operator-${n}-e2e@example.test`;
+}
+
 export function uniqueEmail(label: string): string {
   return `${label}-${randomBytes(5).toString("hex")}@example.test`;
 }
@@ -111,4 +116,22 @@ export function hasProviderKey(name: "OPENROUTER_API_KEY" | "TAVILY_API_KEY"): b
   return readFileSync(file, "utf8")
     .split("\n")
     .some((line) => line.startsWith(`${name}=`) && line.length > name.length + 1);
+}
+
+/**
+ * A visitor: there are no visitor accounts, so a fresh browser context is a new person. Makes the
+ * browser cookie (via /api/me) and returns the owner key the Worker files this browser's data under.
+ */
+export async function visitor(context: BrowserContext, ip = uniqueIp()): Promise<string> {
+  const response = await context.request.get(`${BASE_URL}/api/me`, { headers: apiHeaders(ip) });
+  expect(response.ok()).toBe(true);
+  return ownerOf(context);
+}
+
+/** The owner key of a context's browser cookie: "guest:" + HMAC of the cookie value, as the Worker computes it. */
+export async function ownerOf(context: BrowserContext): Promise<string> {
+  const cookie = (await context.cookies(BASE_URL)).find((item) => item.name === "__Host-nythra_guest");
+  if (!cookie) throw new Error("The browser has no Nythra cookie yet.");
+  const raw = decodeURIComponent(cookie.value).split(".")[0]!;
+  return `guest:${createHmac("sha256", E2E_SECRET).update(`guest:${raw}`).digest("hex")}`;
 }

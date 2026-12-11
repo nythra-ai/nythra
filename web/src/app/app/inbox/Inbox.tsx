@@ -41,16 +41,7 @@ export function Inbox() {
       </p>
       {error && (
         <p className={styles.panel}>
-          {error.status === 401 ? (
-            <>
-              <Link href="/app/login" className={styles.link}>
-                Sign in
-              </Link>{" "}
-              to see your inbox.
-            </>
-          ) : (
-            error.text
-          )}
+          {error.text}
         </p>
       )}
       {data && (

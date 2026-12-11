@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
@@ -11,9 +10,6 @@ import type {
   ConversationResponse,
   ConversationSummary,
   ConversationsResponse,
-  GuestTurn,
-  Me,
-  MeResponse,
 } from "@nythra/shared";
 import { CHAT_LIMITS, WORKSPACE_INFO, isWorkspaceId } from "@nythra/shared";
 import { Markdown } from "@/components/Markdown";
@@ -42,7 +38,6 @@ type Turn = {
   shown: number;
 };
 
-const GUEST_KEY = "nythra.guest-chat";
 
 function newKey() {
   return crypto.randomUUID();
@@ -77,34 +72,6 @@ function turnsFromMessages(data: ConversationResponse): Turn[] {
   return turns;
 }
 
-/** What a guest sends along: every turn with the answer they are looking at. */
-function guestHistory(turns: Turn[], dropLastAnswer: boolean): GuestTurn[] {
-  const history: GuestTurn[] = [];
-  turns.forEach((turn, index) => {
-    history.push({ role: "user", content: turn.content, context: turn.context });
-    const answer = turn.answers[turn.shown];
-    const isLast = index === turns.length - 1;
-    if (answer && answer.content && answer.status !== "streaming" && !(isLast && dropLastAnswer)) {
-      history.push({ role: "assistant", content: answer.content });
-    }
-  });
-  return history;
-}
-
-function loadGuestTurns(): Turn[] {
-  try {
-    const raw = sessionStorage.getItem(GUEST_KEY);
-    const turns = raw ? (JSON.parse(raw) as Turn[]) : [];
-    // A tab closed mid-answer leaves a half answer: keep it, marked as stopped.
-    return turns.map((turn) => ({
-      ...turn,
-      answers: turn.answers.map((answer) => (answer.status === "streaming" ? { ...answer, status: "stopped" } : answer)),
-    }));
-  } catch {
-    return [];
-  }
-}
-
 const MODE_NOTE: Record<Mode, string> = {
   normal: "",
   cheaper: " · smaller model (most of today's budget is used)",
@@ -117,7 +84,8 @@ export function Chat() {
   const status = useStatus();
   const quota = status?.quotas.find((item) => item.kind === "messages");
 
-  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  // Conversations are kept for this browser; `ready` once the list has loaded.
+  const [ready, setReady] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -145,18 +113,12 @@ export function Chat() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const result = await apiGet<MeResponse>("/me");
       if (cancelled) return;
-      const user = result.ok ? result.data.user : null;
-      setMe(user);
+      setReady(true);
       const pending = params.get("attach") ? takePendingAttachment() : null;
       if (pending && isWorkspaceId(pending.workspace)) {
         setAttachment(pending);
         if (pending.prompt) setInput(pending.prompt);
-      }
-      if (!user) {
-        setTurns(loadGuestTurns());
-        return;
       }
       await loadList();
     })();
@@ -169,7 +131,7 @@ export function Chat() {
 
   // Open the conversation named in the URL.
   useEffect(() => {
-    if (!me || streaming) return;
+    if (!ready || streaming) return;
     if (!requestedId) return;
     if (requestedId === activeId) return;
     let cancelled = false;
@@ -185,12 +147,7 @@ export function Chat() {
     return () => {
       cancelled = true;
     };
-  }, [me, requestedId, activeId, streaming]);
-
-  // Guests keep their conversation in this tab only.
-  useEffect(() => {
-    if (me === null && !streaming) sessionStorage.setItem(GUEST_KEY, JSON.stringify(turns));
-  }, [me, turns, streaming]);
+  }, [ready, requestedId, activeId, streaming]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -226,26 +183,20 @@ export function Chat() {
         answers: [pendingAnswer],
         shown: 0,
       };
-      request = me
-        ? {
-            message: text,
-            ...(activeId ? { conversationId: activeId } : {}),
-            workspace: sentAttachment?.workspace ?? null,
-            context: sentAttachment?.context ?? null,
-          }
-        : {
-            message: text,
-            history: guestHistory(turns, false),
-            workspace: sentAttachment?.workspace ?? null,
-            context: sentAttachment?.context ?? null,
-          };
+      request = {
+        message: text,
+        ...(activeId ? { conversationId: activeId } : {}),
+        workspace: sentAttachment?.workspace ?? null,
+        context: sentAttachment?.context ?? null,
+      };
       setTurns((current) => [...current, turn]);
       setInput("");
       setAttachment(null);
     } else {
       if (!last) return;
       key = last.key;
-      request = me && last.id ? { regenerateOf: last.id } : { history: guestHistory(turns, true) };
+      if (!last.id) return;
+      request = { regenerateOf: last.id };
       updateTurn(key, (turn) => ({ ...turn, answers: [...turn.answers, pendingAnswer], shown: turn.answers.length }));
     }
 
@@ -306,7 +257,7 @@ export function Chat() {
       setError(outcome.message);
     }
     void refreshStatus();
-    if (me) void loadList();
+    void loadList();
     inputRef.current?.focus();
   }
 
@@ -315,9 +266,7 @@ export function Chat() {
     if (streaming || planning) return;
     setPlanning(true);
     setError(null);
-    const body = me
-      ? { kind: "summarize-conversation", conversationId: activeId, start: true }
-      : { kind: "summarize-conversation", history: guestHistory(turns, false), start: true };
+    const body = { kind: "summarize-conversation", conversationId: activeId, start: true };
     const result = await apiSend<TaskResponse>("POST", "/tasks", body);
     setPlanning(false);
     if (!result.ok) {
@@ -361,7 +310,6 @@ export function Chat() {
     setTurns([]);
     setError(null);
     setListOpen(false);
-    if (me === null) sessionStorage.removeItem(GUEST_KEY);
     router.replace("/app/chat", { scroll: false });
     inputRef.current?.focus();
   }
@@ -397,14 +345,14 @@ export function Chat() {
     await loadList();
   }
 
-  if (me === undefined) return <p className={styles.muted}>Loading…</p>;
+  if (!ready) return <p className={styles.muted}>Loading…</p>;
 
   const lastTurn = turns.at(-1);
   const remaining = quota?.remaining ?? null;
 
   return (
     <div className={styles.chat}>
-      {me && (
+      {(
         <aside className={`${styles.list} ${listOpen ? styles.listOpen : ""}`} aria-label="Conversations">
           <button type="button" className={styles.newChat} onClick={newChat} disabled={streaming}>
             New conversation
@@ -487,7 +435,7 @@ export function Chat() {
                 {remaining} {remaining === 1 ? "message" : "messages"} left today
               </span>
             )}
-            {turns.some((turn) => turn.answers.some((answer) => answer.content)) && (me === null || activeId) && (
+            {turns.some((turn) => turn.answers.some((answer) => answer.content)) && activeId && (
               <button
                 type="button"
                 className={styles.taskButton}
@@ -498,32 +446,19 @@ export function Chat() {
                 {planning ? "Planning…" : "Summarize as a task"}
               </button>
             )}
-            {me ? (
-              <button type="button" className={styles.smallButton} onClick={() => setListOpen((open) => !open)} aria-expanded={listOpen}>
-                Conversations
-              </button>
-            ) : (
-              <button type="button" className={styles.smallButton} onClick={newChat} disabled={streaming || turns.length === 0}>
-                Clear
-              </button>
-            )}
+            <button type="button" className={styles.smallButton} onClick={() => setListOpen((open) => !open)} aria-expanded={listOpen}>
+              Conversations
+            </button>
           </div>
         </header>
-
-        {me === null && (
-          <p className={styles.guestNote}>
-            You are chatting as a guest: this conversation stays in this tab only.{" "}
-            <Link href="/app/login">Sign in</Link> to keep conversations and get more messages.
-          </p>
-        )}
 
         <div className={styles.log} role="log" aria-live="polite" aria-busy={streaming} data-testid="chat-log">
           {turns.length === 0 && (
             <div className={styles.empty}>
               <p>Ask a question, paste something to work through, or describe what you need done.</p>
               <p className={styles.muted}>
-                Today Nythra can chat. The workspaces (research with sources, files, watchers and more) are still being
-                built, and Nythra will tell you when something is not available yet.
+                Your conversations are kept in this browser. For research with sources, files, watchers or checks, open a
+                workspace from the menu, or ask here and Nythra will point you to it.
               </p>
             </div>
           )}

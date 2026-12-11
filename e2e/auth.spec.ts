@@ -7,6 +7,7 @@ import {
   apiHeaders,
   d1,
   emailKey,
+  operatorEmail,
   readCode,
   requestCode,
   signIn,
@@ -19,14 +20,26 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
+/** Sessions made for an operator address since a moment (operators are reused across tests and specs). */
+const sessionsSince = (email: string, since: number) =>
+  d1(`SELECT s.id FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = ${sqlString(email)} AND s.created_at >= ${since}`);
+// Operators reuse a few addresses, so each test starts without earlier codes and counters.
+test.beforeEach(() => {
+  d1("DELETE FROM rate_limits");
+  d1("DELETE FROM login_codes");
+  d1("DELETE FROM sessions");
+});
+
 test("signs in with a real emailed code, then logs out", async ({ page, context }) => {
-  const email = uniqueEmail("ui");
+  const email = operatorEmail(1);
+  const started = Date.now();
   await useClientIp(context, uniqueIp());
 
+  // Nothing links to sign-in: it is only for operators, who know the address.
   await page.goto("/app");
-  await page.getByTestId("nav-sign-in").click();
-  await expect(page).toHaveURL(/\/app\/login$/);
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /sign in/i })).toHaveCount(0);
+  await page.goto("/app/login");
+  await expect(page.getByRole("heading", { name: "Operator sign-in" })).toBeVisible();
 
   await page.getByLabel("Email").fill(email);
   // The real Turnstile widget (Cloudflare test site key) has to hand over a token first.
@@ -52,17 +65,17 @@ test("signs in with a real emailed code, then logs out", async ({ page, context 
 
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/login$/);
-  await expect(page.getByTestId("nav-sign-in")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toHaveText("This browser");
   expect(await (await page.request.get("/api/me")).json()).toEqual({ user: null });
 
   const actions = d1<{ action: string }>(
-    `SELECT a.action FROM audit_log a JOIN users u ON u.id = a.user_id WHERE u.email = ${sqlString(email)} ORDER BY a.created_at`,
+    `SELECT a.action FROM audit_log a JOIN users u ON u.id = a.user_id WHERE u.email = ${sqlString(email)} AND a.created_at >= ${started} ORDER BY a.created_at`,
   ).map((row) => row.action);
   expect(actions).toEqual(["login.email", "logout"]);
 });
 
 test("log out everywhere ends the sessions on other devices", async ({ browser }) => {
-  const email = uniqueEmail("everywhere");
+  const email = operatorEmail(2);
   const laptop = await browser.newContext();
   const phone = await browser.newContext();
   await signIn(laptop.request, email);
@@ -78,15 +91,16 @@ test("log out everywhere ends the sessions on other devices", async ({ browser }
   expect(await (await phone.request.get("/api/me")).json()).toEqual({ user: null });
   const phonePage = await phone.newPage();
   await phonePage.goto("/app/account");
-  await expect(phonePage.getByText("You are not signed in.")).toBeVisible();
+  await expect(phonePage.getByRole("heading", { level: 1, name: "This browser", exact: true })).toBeVisible();
+  await expect(phonePage.getByTestId("account-email")).toHaveCount(0);
   expect(d1(`SELECT s.id FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = ${sqlString(email)}`)).toEqual([]);
 
   await laptop.close();
   await phone.close();
 });
 
-test("delete all my data removes every row that belongs to the person", async ({ browser }) => {
-  const email = uniqueEmail("delete");
+test("deleting an operator account removes every row that belongs to it", async ({ browser }) => {
+  const email = operatorEmail(3);
   const ip = uniqueIp();
   const context = await browser.newContext();
   await useClientIp(context, ip);
@@ -104,11 +118,12 @@ test("delete all my data removes every row that belongs to the person", async ({
 
   const page = await context.newPage();
   await page.goto("/app/account");
-  const button = page.getByRole("button", { name: "Delete all my data" });
+  const button = page.getByRole("button", { name: "Delete my operator account" });
   await expect(button).toBeDisabled();
-  await page.getByLabel("Type DELETE to confirm").fill("delete");
+  const confirm = page.getByRole("region", { name: "Delete my operator account" }).getByLabel("Type DELETE to confirm");
+  await confirm.fill("delete");
   await expect(button).toBeDisabled();
-  await page.getByLabel("Type DELETE to confirm").fill("DELETE");
+  await confirm.fill("DELETE");
   await button.click();
   await expect(page.getByRole("heading", { name: "Your data has been deleted" })).toBeVisible();
 
@@ -143,8 +158,19 @@ test("delete all my data removes every row that belongs to the person", async ({
   await other.close();
 });
 
+test("visitors cannot sign in: an address that is not an operator's gets the same answer and no code", async ({ request }) => {
+  const email = uniqueEmail("visitor");
+  const response = await requestCode(request, email, uniqueIp());
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({ ok: true });
+  const outbox = await (await request.get(`${BASE_URL}/api/dev/outbox?to=${encodeURIComponent(email)}`)).json();
+  expect(outbox.messages).toEqual([]);
+  expect(d1(`SELECT id FROM login_codes WHERE email = ${sqlString(email)}`)).toEqual([]);
+});
+
 test("a wrong code five times locks it, even before the right one", async ({ request }) => {
-  const email = uniqueEmail("wrong");
+  const email = operatorEmail(4);
+  const started = Date.now();
   const ip = uniqueIp();
   expect((await requestCode(request, email, ip)).status()).toBe(200);
   const code = await readCode(request, email);
@@ -163,11 +189,13 @@ test("a wrong code five times locks it, even before the right one", async ({ req
   const late = await verifyCode(request, email, code, ip);
   expect(late.status()).toBe(400);
   expect((await late.json()).error).toBe("This code no longer works. Ask for a new one.");
-  expect(d1(`SELECT id FROM users WHERE email = ${sqlString(email)}`)).toEqual([]);
+  // No sign-in happened: no session was made for this address during the test.
+  expect(sessionsSince(email, started)).toEqual([]);
 });
 
 test("an expired code is refused", async ({ request }) => {
-  const email = uniqueEmail("expired");
+  const email = operatorEmail(5);
+  const started = Date.now();
   const ip = uniqueIp();
   expect((await requestCode(request, email, ip)).status()).toBe(200);
   const code = await readCode(request, email);
@@ -176,11 +204,12 @@ test("an expired code is refused", async ({ request }) => {
   const response = await verifyCode(request, email, code, ip);
   expect(response.status()).toBe(400);
   expect((await response.json()).error).toBe("This code has expired. Ask for a new one.");
-  expect(d1(`SELECT id FROM users WHERE email = ${sqlString(email)}`)).toEqual([]);
+  // No sign-in happened: no session was made for this address during the test.
+  expect(sessionsSince(email, started)).toEqual([]);
 });
 
 test("a code works only once", async ({ browser }) => {
-  const email = uniqueEmail("once");
+  const email = operatorEmail(6);
   const ip = uniqueIp();
   const first = await browser.newContext();
   const second = await browser.newContext();
@@ -195,7 +224,7 @@ test("a code works only once", async ({ browser }) => {
 });
 
 test("a failed or missing human check sends no code", async ({ request }) => {
-  const email = uniqueEmail("turnstile");
+  const email = operatorEmail(7);
   // This Worker uses Cloudflare's "always fails" Turnstile secret, checked live with siteverify.
   const failed = await request.post(`${REJECT_URL}/api/auth/email/start`, {
     headers: apiHeaders(uniqueIp(), REJECT_URL),
@@ -211,7 +240,7 @@ test("a failed or missing human check sends no code", async ({ request }) => {
 });
 
 test("forged or tampered session cookies are ignored", async ({ browser }) => {
-  const email = uniqueEmail("forge");
+  const email = operatorEmail(8);
   const real = await browser.newContext();
   await signIn(real.request, email);
   const value = (await real.cookies()).find((c) => c.name === "__Host-nythra_session")!.value;
@@ -243,7 +272,7 @@ test("forged or tampered session cookies are ignored", async ({ browser }) => {
 });
 
 test("codes are rate limited per address and per network", async ({ request }) => {
-  const email = uniqueEmail("limit");
+  const email = operatorEmail(1);
   const ip = uniqueIp();
   for (let i = 0; i < 5; i++) expect((await requestCode(request, email, ip)).status()).toBe(200);
   const blocked = await requestCode(request, email, ip);
@@ -261,7 +290,7 @@ test("codes are rate limited per address and per network", async ({ request }) =
 });
 
 test("requests from other sites cannot change anything", async ({ browser }) => {
-  const email = uniqueEmail("csrf");
+  const email = operatorEmail(2);
   const context = await browser.newContext();
   await signIn(context.request, email);
 

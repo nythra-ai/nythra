@@ -17,3 +17,15 @@ test("the plain layout shows every section as text", async ({ page }) => {
   // The carousel menu has no job without the scene.
   await expect(page.locator('nav[aria-label="Workspaces"]')).toBeHidden();
 });
+
+test("feature pages show a static card instead of the 3D one, and stay readable", async ({ page }) => {
+  await page.goto("/features/shield");
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Shield" })).toBeVisible();
+  await expect(page.getByText("Passive security checks for what you build")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Try Shield" })).toHaveAttribute("href", "#try");
+  await expect(page.getByRole("heading", { name: "Try it here" })).toBeVisible();
+  await page.goto("/docs/shield");
+  await expect(page.getByRole("heading", { level: 1, name: "Shield" })).toBeVisible();
+});

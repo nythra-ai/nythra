@@ -8,7 +8,6 @@ import type { Me, MeResponse, SessionInfo, SessionsResponse } from "@nythra/shar
 import { apiGet, apiPost } from "@/lib/api";
 import { notifyAuthChanged } from "@/lib/auth-events";
 import styles from "../app.module.css";
-import { TaskSettings } from "./TaskSettings";
 
 type State =
   | { kind: "loading" }
@@ -111,18 +110,8 @@ export function AccountPanel() {
       </p>
     );
   }
-  if (state.kind === "guest") {
-    return (
-      <section className={styles.card}>
-        <p className={styles.cardText}>You are not signed in.</p>
-        <p className={styles.cardText}>
-          <Link className={styles.textLink} href="/app/login">
-            Sign in
-          </Link>
-        </p>
-      </section>
-    );
-  }
+  // Visitors have no account; only operators (admins, guardians) sign in.
+  if (state.kind === "guest") return null;
   if (state.kind === "deleted") {
     return (
       <section className={styles.card} role="status">
@@ -151,7 +140,7 @@ export function AccountPanel() {
 
       <section className={styles.card} aria-labelledby="profile-title">
         <div className={styles.cardHead}>
-          <h2 id="profile-title">Profile</h2>
+          <h2 id="profile-title">Operator account</h2>
         </div>
         <dl className={styles.rows}>
           <div className={styles.row}>
@@ -203,22 +192,20 @@ export function AccountPanel() {
         </div>
       </section>
 
-      <TaskSettings />
-
-      <section className={`${styles.card} ${styles.dangerCard}`} aria-labelledby="delete-title">
+      <section className={`${styles.card} ${styles.dangerCard}`} aria-labelledby="delete-account-title">
         <div className={styles.cardHead}>
-          <h2 id="delete-title">Delete all my data</h2>
+          <h2 id="delete-account-title">Delete my operator account</h2>
         </div>
         <p className={styles.cardText}>
-          This permanently deletes your account and everything Nythra stores for it, and signs out every device. It
+          This permanently deletes your operator account and signs out every device. It
           cannot be undone. We will send a confirmation to {me.email}.
         </p>
         <form className={styles.form} onSubmit={deleteEverything}>
-          <label className={styles.label} htmlFor="confirm-delete">
+          <label className={styles.label} htmlFor="confirm-delete-account">
             Type {DELETE_CONFIRMATION} to confirm
           </label>
           <input
-            id="confirm-delete"
+            id="confirm-delete-account"
             className={styles.input}
             autoComplete="off"
             spellCheck={false}
@@ -230,7 +217,7 @@ export function AccountPanel() {
             className={styles.dangerButton}
             disabled={busy !== null || confirm !== DELETE_CONFIRMATION}
           >
-            {busy === "delete" ? "Deleting…" : "Delete all my data"}
+            {busy === "delete" ? "Deleting…" : "Delete my operator account"}
           </button>
         </form>
       </section>

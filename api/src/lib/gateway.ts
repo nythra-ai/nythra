@@ -1,17 +1,14 @@
 import type { Context } from "hono";
-import { getSignedCookie } from "hono/cookie";
 import type { BudgetMode, ModelRole, QuotaKind } from "@nythra/shared";
 import { MODELS } from "@nythra/shared";
 import type { AppEnv } from "./app-env";
 import type { Config } from "./config";
 import { budgetMode, estimateContentTokens, estimateCostUsd, estimateTokens, modelLadder, readBudget, reserveBudget, settleBudget } from "./budget";
-import { hmacHex } from "./crypto";
 import { ledgerStatement } from "./ledger";
 import type { ChatMessage, ChatUsage } from "./openrouter";
 import { fetchGenerationCost, OpenRouterError, startChat } from "./openrouter";
 import type { QuotaCheck, Requester } from "./quota";
 import { consumeQuota, quotaChecks, QUOTA_LABELS, refundQuota } from "./quota";
-import { GUEST_COOKIE } from "./session";
 import { isPaused } from "./settings";
 import { nextUtcMidnight, utcDay } from "./time";
 
@@ -50,13 +47,8 @@ export async function gateOf(c: Context<AppEnv>): Promise<Gate> {
 
 /** Who is asking: the signed-in user, or a guest (by hashed guest cookie) — always with the network. */
 export async function requesterOf(c: Context<AppEnv>): Promise<Requester> {
-  const { session, ipKey, config } = c.var;
-  if (session) return { kind: "user", userId: session.user.id, ipKey };
-  let guestKey: string | null = null;
-  if (config.sessionSecret) {
-    const cookie = await getSignedCookie(c, config.sessionSecret, GUEST_COOKIE, "host");
-    if (typeof cookie === "string" && cookie) guestKey = await hmacHex(config.sessionSecret, `guest:${cookie}`);
-  }
+  // Every visitor is identified by their browser (there are no visitor accounts), operators included.
+  const { ipKey, guestKey } = c.var;
   return { kind: "guest", guestKey, ipKey };
 }
 
@@ -68,10 +60,10 @@ export function ledgerSubject(requester: Requester): { userId: string | null; su
 function quotaMessage(kind: QuotaKind, limit: number, signedIn: boolean, isNetwork: boolean, resetsAt: number) {
   const reset = `It resets at 00:00 UTC (${new Date(resetsAt).toISOString().slice(11, 16)} UTC).`;
   const label = QUOTA_LABELS[kind].toLowerCase();
-  if (limit <= 0) return `Sign in to use ${label}.`;
+  void signedIn;
+  if (limit <= 0) return `${QUOTA_LABELS[kind]} are not available right now.`;
   if (isNetwork) return `This network has used today's ${label} (${limit}). ${reset}`;
-  const more = signedIn ? "" : " Sign in for more.";
-  return `You have used all ${limit} ${label} for today. ${reset}${more}`;
+  return `You have used all ${limit} ${label} for today. ${reset}`;
 }
 
 /** Refuses when paused, then takes one unit of quota. Returns the checks (to refund on failure). */

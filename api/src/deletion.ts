@@ -1,5 +1,5 @@
 /**
- * "Delete all my data": the one registry of everything Nythra stores about a person.
+ * The one registry of everything Nythra stores about someone: a browser's data, and operator accounts.
  *
  * Every phase that adds a table or an R2 prefix holding user data MUST add it here.
  * The end-to-end test fails when a table exists in D1 that is in neither list below.
@@ -14,11 +14,59 @@ export type DeletionSubject = {
 
 type Step = { table: string; statement: (db: D1Database, who: DeletionSubject) => D1PreparedStatement };
 
-/** Tables with rows that belong to a person, deleted in this order (users last). */
-export const USER_DATA_STEPS: Step[] = [
+/**
+ * Everything a browser made, keyed by its owner ("guest:<hashed browser cookie>"). There are no visitor
+ * accounts: "Delete everything from this browser" and the 90-day inactivity clean-up both use this list.
+ */
+type BrowserStep = { table: string; statement: (db: D1Database, owner: string) => D1PreparedStatement };
+
+export const BROWSER_DATA_STEPS: BrowserStep[] = [
   // Share links stop working at once, then the saved results go.
-  { table: "shares", statement: (db, who) => db.prepare("DELETE FROM shares WHERE user_id = ?1").bind(who.userId) },
-  { table: "library_items", statement: (db, who) => db.prepare("DELETE FROM library_items WHERE user_id = ?1").bind(who.userId) },
+  { table: "shares", statement: (db, owner) => db.prepare("DELETE FROM shares WHERE owner = ?1").bind(owner) },
+  { table: "library_items", statement: (db, owner) => db.prepare("DELETE FROM library_items WHERE owner = ?1").bind(owner) },
+  {
+    table: "watcher_snapshots",
+    statement: (db, owner) => db.prepare("DELETE FROM watcher_snapshots WHERE watcher_id IN (SELECT id FROM watchers WHERE owner = ?1)").bind(owner),
+  },
+  { table: "watcher_events", statement: (db, owner) => db.prepare("DELETE FROM watcher_events WHERE owner = ?1").bind(owner) },
+  // A check in progress finds its watcher gone and stops.
+  { table: "watchers", statement: (db, owner) => db.prepare("DELETE FROM watchers WHERE owner = ?1").bind(owner) },
+  // Running tasks see their rows gone at the next step (or within seconds, mid AI call) and stop.
+  { table: "task_steps", statement: (db, owner) => db.prepare("DELETE FROM task_steps WHERE task_id IN (SELECT id FROM tasks WHERE owner = ?1)").bind(owner) },
+  { table: "tasks", statement: (db, owner) => db.prepare("DELETE FROM tasks WHERE owner = ?1").bind(owner) },
+  { table: "messages", statement: (db, owner) => db.prepare("DELETE FROM messages WHERE owner = ?1").bind(owner) },
+  { table: "conversations", statement: (db, owner) => db.prepare("DELETE FROM conversations WHERE owner = ?1").bind(owner) },
+  { table: "browser_prefs", statement: (db, owner) => db.prepare("DELETE FROM browser_prefs WHERE owner = ?1").bind(owner) },
+  { table: "quota_usage", statement: (db, owner) => db.prepare("DELETE FROM quota_usage WHERE subject = ?1").bind(owner) },
+  {
+    // instr, not LIKE: D1 rejects LIKE patterns this long ("pattern too complex").
+    table: "rate_limits",
+    statement: (db, owner) => db.prepare("DELETE FROM rate_limits WHERE instr(key, ?1) > 0").bind(`:${owner}:`),
+  },
+  {
+    // Costs stay (the day's budget must still add up), but no longer point at the browser.
+    table: "ledger",
+    statement: (db, owner) => db.prepare("UPDATE ledger SET subject = 'deleted' WHERE subject = ?1").bind(owner),
+  },
+  {
+    // A tombstone, not a deletion: costs still arriving from a run that was stopped go on the books as "deleted".
+    table: "browsers",
+    statement: (db, owner) =>
+      db
+        .prepare(
+          `INSERT INTO browsers (owner, last_seen_at, deleted_at) VALUES (?1, ?2, ?2)
+           ON CONFLICT(owner) DO UPDATE SET deleted_at = excluded.deleted_at, last_seen_at = excluded.last_seen_at`,
+        )
+        .bind(owner, Date.now()),
+  },
+];
+
+export function browserDeletionStatements(db: D1Database, owner: string): D1PreparedStatement[] {
+  return BROWSER_DATA_STEPS.map((step) => step.statement(db, owner));
+}
+
+/** Operator accounts (admins and guardians, the only accounts left), deleted in this order (users last). */
+export const USER_DATA_STEPS: Step[] = [
   {
     // Guardian records stay (they are the security trail), but no longer name the person.
     table: "guardian_proposals",
@@ -32,27 +80,6 @@ export const USER_DATA_STEPS: Step[] = [
            WHERE proposed_by = ?1 OR closed_by = ?1 OR instr(approvals, ?2) > 0`,
         )
         .bind(who.email.toLowerCase(), JSON.stringify(who.email.toLowerCase())),
-  },
-  {
-    table: "watcher_snapshots",
-    statement: (db, who) =>
-      db.prepare("DELETE FROM watcher_snapshots WHERE watcher_id IN (SELECT id FROM watchers WHERE user_id = ?1)").bind(who.userId),
-  },
-  { table: "watcher_events", statement: (db, who) => db.prepare("DELETE FROM watcher_events WHERE user_id = ?1").bind(who.userId) },
-  // A check in progress finds its watcher gone and stops.
-  { table: "watchers", statement: (db, who) => db.prepare("DELETE FROM watchers WHERE user_id = ?1").bind(who.userId) },
-  // Running tasks see their rows gone at the next step (or within seconds, mid AI call) and stop.
-  {
-    table: "task_steps",
-    statement: (db, who) =>
-      db.prepare("DELETE FROM task_steps WHERE task_id IN (SELECT id FROM tasks WHERE user_id = ?1)").bind(who.userId),
-  },
-  { table: "tasks", statement: (db, who) => db.prepare("DELETE FROM tasks WHERE user_id = ?1").bind(who.userId) },
-  { table: "user_prefs", statement: (db, who) => db.prepare("DELETE FROM user_prefs WHERE user_id = ?1").bind(who.userId) },
-  { table: "messages", statement: (db, who) => db.prepare("DELETE FROM messages WHERE user_id = ?1").bind(who.userId) },
-  {
-    table: "conversations",
-    statement: (db, who) => db.prepare("DELETE FROM conversations WHERE user_id = ?1").bind(who.userId),
   },
   { table: "sessions", statement: (db, who) => db.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(who.userId) },
   {
@@ -105,7 +132,7 @@ export const NO_USER_DATA_TABLES: Record<string, string> = {
 /** R2 prefixes holding a person's files. None: File Lab works in the browser and the Library lives in D1. */
 export const USER_FILE_PREFIXES: ((who: DeletionSubject) => string)[] = [];
 
-export const USER_DATA_TABLES = USER_DATA_STEPS.map((step) => step.table);
+export const USER_DATA_TABLES = [...new Set([...BROWSER_DATA_STEPS.map((step) => step.table), ...USER_DATA_STEPS.map((step) => step.table)])];
 
 export function deletionStatements(db: D1Database, who: DeletionSubject): D1PreparedStatement[] {
   return USER_DATA_STEPS.map((step) => step.statement(db, who));

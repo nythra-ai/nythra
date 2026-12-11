@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { DesignReview, MeResponse, Seal, SlopCheckContent } from "@nythra/shared";
@@ -18,7 +17,7 @@ import styles from "./studio.module.css";
 
 type Tab = "review" | "slop";
 
-export function Studio() {
+export function Studio({ embedded = false }: { embedded?: boolean } = {}) {
   const [tab, setTab] = useState<Tab>("review");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => {
@@ -26,11 +25,15 @@ export function Studio() {
   }, []);
   return (
     <div className={shield.page}>
-      <h1 className={shield.title}>Studio</h1>
-      <p className={shield.lead}>
-        A second pair of eyes on what you design. Design Review scores a screenshot on six dimensions, with the concept weighing most.
-        Slop Check looks for the generic &ldquo;made by AI&rdquo; look and for text that is too small or too faint, without AI.
-      </p>
+      {!embedded && (
+        <>
+          <h1 className={shield.title}>Studio</h1>
+        <p className={shield.lead}>
+          A second pair of eyes on what you design. Design Review scores a screenshot on six dimensions, with the concept weighing most.
+          Slop Check looks for the generic &ldquo;made by AI&rdquo; look and for text that is too small or too faint, without AI.
+        </p>
+        </>
+      )}
       <div className={shield.tabs} role="tablist">
         {(
           [
@@ -56,17 +59,6 @@ function Review({ signedIn }: { signedIn: boolean | null }) {
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<DesignReview | null>(null);
   const [seal, setSeal] = useState<Seal | null>(null);
-
-  if (signedIn === false)
-    return (
-      <p className={shield.panel} data-testid="studio-sign-in">
-        Design Review needs an account (an AI model looks at your screenshot; 5 reviews a day).{" "}
-        <Link href="/app/login" className={shield.link}>
-          Sign in
-        </Link>{" "}
-        to run one. Slop Check works without an account.
-      </p>
-    );
 
   async function pick(file: File | undefined) {
     setError(null);
@@ -132,12 +124,12 @@ function Review({ signedIn }: { signedIn: boolean | null }) {
           What is it for? (optional)
         </label>
         <input id="review-note" className={shield.input} value={note} maxLength={300} placeholder="A landing page for a note-taking app, aimed at students" onChange={(event) => setNote(event.target.value)} />
-        <button type="submit" className={shield.primaryButton} disabled={busy || !image || signedIn !== true}>
+        <button type="submit" className={shield.primaryButton} disabled={busy || !image || signedIn === null}>
           {busy ? "Reviewing… (about 20 seconds)" : "Review the design"}
         </button>
         <p className={shield.note}>
           The screenshot is sent to an AI model for this review and is not stored. The overall score is computed by code from the six scores:
-          concept 30%, hierarchy 20%, typography 15%, color 15%, usability 10%, craft and originality 10%. Uses 1 of today&apos;s 5 reviews.
+          concept 30%, hierarchy 20%, typography 15%, color 15%, usability 10%, craft and originality 10%. Uses 1 of today&apos;s reviews.
         </p>
         {error && (
           <p className={shield.error} role="alert">

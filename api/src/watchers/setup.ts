@@ -146,7 +146,6 @@ export async function watcherSetupStep(context: ResearchStepContext): Promise<St
       .filter((step) => step.idx < row.idx && step.status === "done" && step.output)
       .map((step) => JSON.parse(step.output!) as Snapshot);
     if (snapshots.length !== targetsOf(draft.config).length) return { kind: "failed", error: "Not every first snapshot is there.", ...NO_COST };
-    if (!task.user_id) return { kind: "blocked", error: "Watchers need an account." };
     const id = randomToken(16);
     const now = Date.now();
     const limit = config.limits.user.activeWatchers;
@@ -154,11 +153,11 @@ export async function watcherSetupStep(context: ResearchStepContext): Promise<St
     // The limit is checked in the same statement that adds the watcher.
     const insert = await db
       .prepare(
-        `INSERT INTO watchers (id, user_id, name, kind, config, schedule, status, permissions, email_updates, next_run_at, task_id, created_at, updated_at, last_result)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'active', ?7, ?8, ?9, ?10, ?11, ?11, 'Watching; no check yet'
-         WHERE (SELECT COUNT(*) FROM watchers WHERE user_id = ?2 AND status = 'active') < ?12`,
+        `INSERT INTO watchers (id, owner, user_id, name, kind, config, schedule, status, permissions, email_updates, next_run_at, task_id, created_at, updated_at, last_result)
+         SELECT ?1, ?13, ?2, ?3, ?4, ?5, ?6, 'active', ?7, ?8, ?9, ?10, ?11, ?11, 'Watching; no check yet'
+         WHERE (SELECT COUNT(*) FROM watchers WHERE owner = ?13 AND status = 'active') < ?12`,
       )
-      .bind(id, task.user_id, draft.name, draft.kind, JSON.stringify(draft.config), draft.schedule, task.permissions, task.email_updates, now + SCHEDULE_MS[draft.schedule], task.id, now, limit)
+      .bind(id, task.user_id, draft.name, draft.kind, JSON.stringify(draft.config), draft.schedule, task.permissions, task.email_updates, now + SCHEDULE_MS[draft.schedule], task.id, now, limit, task.owner)
       .run();
     if (!insert.meta.changes) {
       return { kind: "blocked", error: `You already have ${limit} active watchers. Pause or delete one, then resume this task.` };

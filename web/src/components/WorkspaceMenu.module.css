@@ -98,3 +98,30 @@
 :global(html:not([data-scene="on"])) .menu {
   display: none;
 }
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin-top: 14px;
+  padding: 0 16px;
+  border: 1px solid rgba(237, 232, 245, 0.3);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.more:hover,
+.more:focus-visible {
+  background: var(--ink);
+  color: var(--bg);
+  outline: none;
+}
+
+@media (max-width: 760px) {
+  .more {
+    margin-top: 8px;
+  }
+}

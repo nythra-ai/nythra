@@ -161,7 +161,7 @@ function NotifyToggle() {
 
 /* ---------- one task ---------- */
 
-function TaskView({ id }: { id: string }) {
+export function TaskView({ id, embedded = false }: { id: string; embedded?: boolean }) {
   const router = useRouter();
   const [task, setTask] = useState<TaskDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -203,7 +203,8 @@ function TaskView({ id }: { id: string }) {
       return false;
     }
     if (method === "DELETE") {
-      router.push("/app/tasks");
+      if (embedded) setMissing(true);
+      else router.push("/app/tasks");
       return true;
     }
     setTask(result.data.task);
@@ -234,9 +235,11 @@ function TaskView({ id }: { id: string }) {
   const base = `/tasks/${encodeURIComponent(task.id)}`;
   return (
     <div className={styles.page} data-testid="task-view" data-status={task.status}>
-      <p className={styles.back}>
-        <Link href="/app/tasks">← All tasks</Link>
-      </p>
+      {!embedded && (
+        <p className={styles.back}>
+          <Link href="/app/tasks">← All tasks</Link>
+        </p>
+      )}
       <header className={styles.header}>
         <div>
           <h1 className={styles.title}>{task.title}</h1>

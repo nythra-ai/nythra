@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { BASE_URL, d1, signIn, uniqueEmail, uniqueIp, useClientIp } from "./support/auth";
+import { BASE_URL, d1, uniqueIp, useClientIp, visitor } from "./support/auth";
 
 // Release checks on Nythra's own site: its security headers, Shield and Visibility Check against itself,
 // and every page working under its Content-Security-Policy.
@@ -9,14 +9,14 @@ test.beforeEach(() => {
   d1("DELETE FROM quota_usage");
 });
 
-const PAGES = ["/", "/status", "/limitations", "/bot", "/app", "/app/chat", "/app/login", "/app/research", "/app/files", "/app/shield", "/app/visibility", "/app/studio", "/app/library", "/app/watchers", "/app/inbox", "/app/tasks", "/app/account"];
+const PAGES = ["/", "/features", "/features/research-desk", "/features/studio", "/docs", "/docs/shield", "/status", "/limitations", "/bot", "/app", "/app/chat", "/app/login", "/app/research", "/app/files", "/app/shield", "/app/visibility", "/app/studio", "/app/library", "/app/watchers", "/app/inbox", "/app/tasks", "/app/account"];
 
 async function signedIn(browser: Browser, label: string) {
-  const email = uniqueEmail(label);
+  void label;
   const ip = uniqueIp();
   const context = await browser.newContext();
   await useClientIp(context, ip);
-  await signIn(context.request, email, ip);
+  await visitor(context, ip);
   const page = await context.newPage();
   await page.goto("/app");
   return { context, page };

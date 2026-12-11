@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { ADMIN_EMAIL, d1, signIn, sqlString, uniqueEmail, uniqueIp, useClientIp } from "./support/auth";
+import { ADMIN_EMAIL, d1, operatorEmail, signIn, sqlString, uniqueIp, useClientIp } from "./support/auth";
 
 // Guardians + timelock, the public Status page and the Limitations page.
 test.describe.configure({ mode: "serial", retries: 1, timeout: 150_000 });
@@ -42,7 +42,11 @@ const call = (page: Page, method: string, target: string, body: unknown = {}) =>
 const advance = (page: Page, hours: number) => call(page, "POST", "/api/dev/clock", { advanceHours: hours });
 
 test("Pause is instant; Unpause needs two guardians (no timelock); only admins and guardians see the page; Status follows it", async ({ browser }) => {
-  const outsider = await as(browser, uniqueEmail("not-a-guardian"));
+  // A visitor (nobody signs in) and the Guardians page.
+  const outsiderContext = await browser.newContext();
+  await useClientIp(outsiderContext, uniqueIp());
+  const outsider = { context: outsiderContext, page: await outsiderContext.newPage() };
+  await outsider.page.goto("/app");
   expect((await call(outsider.page, "GET", "/api/guardian")).status).toBe(404);
   await outsider.page.goto("/app/guardian");
   await expect(outsider.page.getByText("This page is not available.")).toBeVisible();
@@ -158,7 +162,8 @@ test("a key change is stored encrypted and never shown; deleting someone's data 
   expect(d1<{ params: string }>(`SELECT params FROM guardian_proposals WHERE id = ${sqlString(key.body.id)}`)[0]!.params).toBe("{}");
 
   // Delete another person's data.
-  const victimEmail = uniqueEmail("guardian-victim");
+  // Only operators have accounts now; one of them is the account to delete.
+  const victimEmail = operatorEmail(6);
   const victim = await as(browser, victimEmail);
   const removal = await call(admin.page, "POST", "/api/guardian/proposals", { action: "delete-user", email: victimEmail });
   const summary = d1<{ summary: string }>(`SELECT summary FROM guardian_proposals WHERE id = ${sqlString(removal.body.id)}`)[0]!.summary;
@@ -193,5 +198,5 @@ test("the Limitations page lists the same limits as the landing page", async ({ 
   expect(limits.length).toBeGreaterThan(3);
   await page.goto("/limitations");
   await expect(page.getByTestId("limits-list").locator("li")).toHaveText(limits);
-  await expect(page.getByText("With an account: 30 messages")).toBeVisible();
+  await expect(page.getByText("No sign-up. Each browser can use, every day: 30 messages")).toBeVisible();
 });

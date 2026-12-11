@@ -7,7 +7,8 @@ import { loadConfig } from "./lib/overrides";
 import type { Bindings } from "./lib/config";
 import { hmacHex } from "./lib/crypto";
 import { csrfGuard } from "./lib/guard";
-import { loadSession } from "./lib/session";
+import { browserCookie, loadSession } from "./lib/session";
+import { touchBrowser } from "./lib/owner";
 import { account } from "./routes/account";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
@@ -47,6 +48,12 @@ api.use("*", async (c, next) => {
   const ip = c.req.header("CF-Connecting-IP");
   c.set("ipKey", ip && config.sessionSecret ? await hmacHex(config.sessionSecret, `ip:${ip}`) : "unknown");
   c.set("session", null);
+  // The browser's id is made on its first request, and renewed whenever a page loads its status.
+  const renew = c.req.method === "GET" && (c.req.path === "/api/me" || c.req.path === "/api/status");
+  const raw = await browserCookie(c, renew);
+  const guestKey = raw && config.sessionSecret ? await hmacHex(config.sessionSecret, `guest:${raw}`) : null;
+  c.set("guestKey", guestKey);
+  if (guestKey) c.executionCtx.waitUntil(touchBrowser(c.env.DB, `guest:${guestKey}`, Date.now()).catch(() => undefined));
   await next();
 });
 

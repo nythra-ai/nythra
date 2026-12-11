@@ -150,6 +150,10 @@ export function carouselSnapTarget(p: number, direction: number): number | null 
 
 export type Workspace = {
   name: string;
+  /** Its public page: /features/<slug> (and /docs/<slug>). */
+  slug: string;
+  /** Where it lives in the app. */
+  appPath: string;
   line: string;
   /** Three linear-space colours for the card's moving image. */
   palette: [[number, number, number], [number, number, number], [number, number, number]];
@@ -160,36 +164,48 @@ export type Workspace = {
 export const WORKSPACES: Workspace[] = [
   {
     name: "Research Desk",
+    slug: "research-desk",
+    appPath: "/app/research",
     line: "Web research with sources. Every claim says where it came from, or that it couldn't be confirmed.",
     palette: [[0.01, 0.06, 0.08], [0.05, 0.3, 0.32], [0.55, 0.5, 0.38]],
     pattern: 0,
   },
   {
     name: "File Lab",
+    slug: "file-lab",
+    appPath: "/app/files",
     line: "PDF, Word, Excel and slides, read in your browser. Numbers are computed, not guessed.",
     palette: [[0.05, 0.02, 0.08], [0.45, 0.28, 0.06], [0.32, 0.24, 0.55]],
     pattern: 1,
   },
   {
     name: "Watchers",
-    line: "Agents on a schedule that watch pages, news and competitors, then email you what changed.",
+    slug: "watchers",
+    appPath: "/app/watchers",
+    line: "Agents on a schedule that watch pages, news and competitors, then tell you what changed.",
     palette: [[0.01, 0.02, 0.1], [0.08, 0.12, 0.45], [0.6, 0.16, 0.34]],
     pattern: 2,
   },
   {
     name: "Shield",
+    slug: "shield",
+    appPath: "/app/shield",
     line: "Passive security checks for your site, dependencies, leaked secrets and CI. Defensive only.",
     palette: [[0.005, 0.03, 0.03], [0.04, 0.22, 0.16], [0.36, 0.42, 0.4]],
     pattern: 3,
   },
   {
     name: "Studio",
+    slug: "studio",
+    appPath: "/app/studio",
     line: "Design review and a slop check for what you make, with fixes you can act on.",
     palette: [[0.06, 0.01, 0.04], [0.55, 0.12, 0.26], [0.6, 0.34, 0.1]],
     pattern: 4,
   },
   {
     name: "Visibility Check",
+    slug: "visibility-check",
+    appPath: "/app/visibility",
     line: "SEO basics, speed, schema and AI readiness, with ready-to-use fix files.",
     palette: [[0.02, 0.01, 0.07], [0.22, 0.16, 0.5], [0.08, 0.36, 0.45]],
     pattern: 5,
@@ -266,7 +282,7 @@ export const LAB_LINE = "Beneath the surface, you decide what is kept.";
 export const PRIVACY_POINTS = [
   "Files are opened and counted in your browser. Only what a task needs is sent to the AI model.",
   "Secret leak checks run entirely in your browser and are never stored.",
-  "You can delete all your data, or log out of every device, in one click.",
+  "No sign-up, and you can delete everything from your browser in one click.",
 ];
 
 /** Scene 6 (closing): back at the pendant, an honest status instead of a sign-up form. */

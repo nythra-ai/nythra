@@ -15,8 +15,10 @@ const TURNSTILE = "https://challenges.cloudflare.com";
 const EXTRA = {
   // Slop Check renders other sites' pages (scripts removed) in a srcdoc frame, which inherits this policy.
   "/app/studio": { style: ["https:", "http:"], img: ["https:", "http:"], font: ["https:", "http:"] },
+  "/features/studio": { style: ["https:", "http:"], img: ["https:", "http:"], font: ["https:", "http:"] },
   // PDF.js may use WebAssembly for some image formats.
   "/app/files": { script: ["'wasm-unsafe-eval'"] },
+  "/features/file-lab": { script: ["'wasm-unsafe-eval'"] },
 };
 
 function htmlFiles(dir) {

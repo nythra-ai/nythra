@@ -3,7 +3,10 @@ import { hmacHex } from "../lib/crypto";
 
 export type WatcherRow = {
   id: string;
-  user_id: string;
+  /** "user:<id>" or "guest:<hashed cookie>". */
+  owner: string;
+  /** Set for accounts only (email). */
+  user_id: string | null;
   name: string;
   kind: WatcherKind;
   config: string;
@@ -35,7 +38,8 @@ export type SnapshotRow = {
 export type EventRow = {
   id: string;
   watcher_id: string;
-  user_id: string;
+  owner: string;
+  user_id: string | null;
   kind: WatcherEvent["kind"];
   title: string;
   summary: string | null;
@@ -89,7 +93,7 @@ export function targetsOf(config: WatcherConfig): string[] {
   return "topic" in config ? ["news"] : config.urls;
 }
 
-export async function activeWatcherCount(db: D1Database, userId: string): Promise<number> {
-  const row = await db.prepare("SELECT COUNT(*) AS n FROM watchers WHERE user_id = ?1 AND status = 'active'").bind(userId).first<{ n: number }>();
+export async function activeWatcherCount(db: D1Database, owner: string): Promise<number> {
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM watchers WHERE owner = ?1 AND status = 'active'").bind(owner).first<{ n: number }>();
   return row?.n ?? 0;
 }

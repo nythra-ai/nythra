@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { injectionReport, shieldText } from "@nythra/shared";
 import type { MeResponse, Seal, ShieldReport } from "@nythra/shared";
@@ -21,7 +20,7 @@ const TABS: [Tab, string][] = [
   ["injection", "Prompt injection"],
 ];
 
-export function Shield() {
+export function Shield({ embedded = false }: { embedded?: boolean } = {}) {
   const [tab, setTab] = useState<Tab>("site");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => {
@@ -29,11 +28,15 @@ export function Shield() {
   }, []);
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>Shield</h1>
-      <p className={styles.lead}>
-        Passive, defensive security checks for what you own. Shield reads what any visitor or public record shows; it never attacks,
-        scans ports or guesses hidden paths. Secret, CI/CD and text checks run entirely in your browser.
-      </p>
+      {!embedded && (
+        <>
+          <h1 className={styles.title}>Shield</h1>
+        <p className={styles.lead}>
+          Passive, defensive security checks for what you own. Shield reads what any visitor or public record shows; it never attacks,
+          scans ports or guesses hidden paths. Secret, CI/CD and text checks run entirely in your browser.
+        </p>
+        </>
+      )}
       <div className={styles.tabs} role="tablist">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? styles.tabActive : styles.tab} onClick={() => setTab(id)}>
@@ -50,25 +53,13 @@ export function Shield() {
   );
 }
 
-function SignIn() {
-  return (
-    <p className={styles.panel} data-testid="shield-sign-in">
-      This check needs an account (it uses your daily Shield allowance).{" "}
-      <Link href="/app/login" className={styles.link}>
-        Sign in
-      </Link>{" "}
-      to run it.
-    </p>
-  );
-}
-
 function ServerCheck({ signedIn, path, label, placeholder, button, help }: { signedIn: boolean | null; path: string; label: string; placeholder: string; button: string; help: string }) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ShieldReport | null>(null);
   const [seal, setSeal] = useState<Seal | null>(null);
-  if (signedIn === false) return <SignIn />;
+  if (signedIn === null) return null;
   async function run(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -109,7 +100,7 @@ function Dependencies({ signedIn }: { signedIn: boolean | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ShieldReport | null>(null);
-  if (signedIn === false) return <SignIn />;
+  if (signedIn === null) return null;
 
   async function run(text: string, target: string) {
     setError(null);

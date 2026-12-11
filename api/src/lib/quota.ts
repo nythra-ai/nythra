@@ -18,7 +18,8 @@ export const QUOTA_LABELS: Record<QuotaKind, string> = {
   visibilityChecks: "Visibility checks",
 };
 
-const USER_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
+/** Per browser: everyone gets the same amounts (there are no visitor accounts). */
+const BROWSER_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
   messages: (l) => l.user.messagesPerDay,
   research: (l) => l.user.researchPerDay,
   uploads: (l) => l.user.uploadsPerDay,
@@ -28,37 +29,26 @@ const USER_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
   visibilityChecks: (l) => l.user.visibilityChecksPerDay,
 };
 
-/** Guests may only send messages; everything else needs an account. */
-const GUEST_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
-  messages: (l) => l.guest.messagesPerDay,
-  research: () => 0,
-  uploads: () => 0,
-  shieldChecks: () => 0,
-  designReviews: () => 0,
-  tasks: (l) => l.guest.tasksPerDay,
-  visibilityChecks: () => 0,
-};
-
-/** Per network, for guests: only messages and tasks are open to them. */
-const GUEST_IP_LIMIT: Partial<Record<QuotaKind, (limits: Limits) => number>> = {
-  messages: (l) => l.ip.guestMessagesPerDay,
-  tasks: (l) => l.ip.guestTasksPerDay,
+/** Per network, so clearing cookies or using many browsers does not multiply the allowance. */
+const NETWORK_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
+  messages: (l) => l.ip.messagesPerDay,
+  research: (l) => l.ip.researchPerDay,
+  uploads: (l) => l.ip.uploadsPerDay,
+  shieldChecks: (l) => l.ip.shieldChecksPerDay,
+  designReviews: (l) => l.ip.designReviewsPerDay,
+  tasks: (l) => l.ip.tasksPerDay,
+  visibilityChecks: (l) => l.ip.visibilityChecksPerDay,
 };
 
 /**
- * Every counter one request must pass, first the person, then the network. Pure, unit tested.
- * The person's own counter comes first: it is what the UI meter shows.
+ * Every counter one request must pass: first the browser (what the meter shows), then the network. Pure, unit tested.
+ * Operators signed in for the admin panel count as their browser too.
  */
 export function quotaChecks(requester: Requester, kind: QuotaKind, limits: Limits): QuotaCheck[] {
-  if (requester.kind === "user") {
-    const checks: QuotaCheck[] = [{ subject: `user:${requester.userId}`, limit: USER_LIMIT[kind](limits) }];
-    if (kind === "messages") checks.push({ subject: `ip:${requester.ipKey}`, limit: limits.ip.messagesPerDay });
-    return checks;
-  }
-  const limit = GUEST_LIMIT[kind](limits);
+  const browser = requester.kind === "user" ? `user:${requester.userId}` : requester.guestKey ? `guest:${requester.guestKey}` : null;
   const checks: QuotaCheck[] = [];
-  if (requester.guestKey) checks.push({ subject: `guest:${requester.guestKey}`, limit });
-  checks.push({ subject: `ip-guest:${requester.ipKey}`, limit: GUEST_IP_LIMIT[kind]?.(limits) ?? 0 });
+  if (browser) checks.push({ subject: browser, limit: BROWSER_LIMIT[kind](limits) });
+  checks.push({ subject: `ip-guest:${requester.ipKey}`, limit: NETWORK_LIMIT[kind](limits) });
   return checks;
 }
 

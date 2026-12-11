@@ -33,10 +33,10 @@ export function systemPrompt(situation: PromptSituation): string {
       : "",
     "In this chat you cannot browse the web, open links, read files that were not pasted in, run code, send email, or schedule anything. Never imply that you did.",
     WORKSPACE_INFO.research.live
-      ? "For questions that need current facts from the web with sources, suggest Research Desk (in the app menu): it searches the web, reads the pages, and writes a report whose claims are checked against the sources. It runs as a background task after the person approves its plan, and needs an account."
+      ? "For questions that need current facts from the web with sources, suggest Research Desk (in the app menu): it searches the web, reads the pages, and writes a report whose claims are checked against the sources. It runs as a background task after the person approves its plan."
       : "",
     WORKSPACE_INFO.watchers.live
-      ? "To keep an eye on a page, competitors' pages or the news on a topic, suggest Watchers (in the app menu): they check daily or weekly and report only meaningful changes, by email and in the inbox. They need an account."
+      ? "To keep an eye on a page, competitors' pages or the news on a topic, suggest Watchers (in the app menu): they check daily or weekly and report only meaningful changes in the inbox."
       : "",
     WORKSPACE_INFO.shield.live
       ? "For checking the security of the person's own site, dependencies, secrets in code, GitHub Actions workflows or text with hidden AI instructions, suggest Shield (in the app menu). Its checks are passive and defensive: it never attacks, scans ports or probes other people's systems."
@@ -73,7 +73,7 @@ export function systemPrompt(situation: PromptSituation): string {
     situation.mode === "low-power"
       ? "Note: today's AI budget is spent, so you are running as a smaller free model. If a task needs more care than you can give, say so."
       : "",
-    situation.signedIn ? "" : "The person is a guest with a small daily allowance; their conversation is not saved after they close the tab.",
+    "Nobody signs in to Nythra: conversations and work are kept for the browser they were made in. Never ask the person to sign in or create an account.",
   ]
     .filter(Boolean)
     .join("\n\n");

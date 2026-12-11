@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { LIBRARY_KINDS, WORKSPACE_INFO } from "@nythra/shared";
 import type { LibraryItemSummary, LibraryResponse, WorkspaceId } from "@nythra/shared";
@@ -26,7 +25,7 @@ export function Library() {
   }, [q, workspace]);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (signedIn === null) return;
     const timer = setTimeout(() => void load(), 200);
     return () => clearTimeout(timer);
   }, [signedIn, load]);
@@ -35,19 +34,10 @@ export function Library() {
     <div className={shield.page}>
       <h1 className={shield.title}>Library</h1>
       <p className={shield.lead}>
-        Results you saved from Research Desk, File Lab, Shield, Studio and Visibility Check, exactly as Nythra produced them. Share one
-        with a link that anyone can open, and turn the link off whenever you like.
+        Results you saved from Research Desk, File Lab, Shield, Studio and Visibility Check, exactly as Nythra produced them, kept in
+        this browser. Share one with a link that anyone can open, and turn the link off whenever you like.
       </p>
-      {signedIn === false && (
-        <p className={shield.panel} data-testid="library-signed-out">
-          The Library needs an account.{" "}
-          <Link href="/app/login" className={shield.link}>
-            Sign in
-          </Link>{" "}
-          to keep and share results.
-        </p>
-      )}
-      {signedIn && (
+      {signedIn !== null && (
         <>
           <div className={styles.filters}>
             <input className={shield.input} type="search" placeholder="Search titles" aria-label="Search titles" value={q} onChange={(event) => setQ(event.target.value)} />

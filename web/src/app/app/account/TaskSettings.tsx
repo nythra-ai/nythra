@@ -61,14 +61,6 @@ export function TaskSettings() {
         <label className={styles.checkRow}>
           <input
             type="checkbox"
-            checked={prefs.emailTaskUpdates}
-            onChange={(event) => setPrefs({ ...prefs, emailTaskUpdates: event.target.checked })}
-          />
-          Email me when a task finishes or stops
-        </label>
-        <label className={styles.checkRow}>
-          <input
-            type="checkbox"
             checked={prefs.permissions.onlyMyFiles}
             onChange={(event) => setPrefs({ ...prefs, permissions: { ...prefs.permissions, onlyMyFiles: event.target.checked } })}
           />

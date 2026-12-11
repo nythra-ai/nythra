@@ -180,7 +180,6 @@ export type TaskPrefs = {
   permissions: TaskPermissions;
   /** Small tasks also wait for a plan approval. Big tasks always do. */
   planSmallTasks: boolean;
-  emailTaskUpdates: boolean;
 };
 
 export const TASK_TEXT_LIMITS = {

@@ -17,5 +17,7 @@ export type AppEnv = {
     /** Hashed client IP (HMAC), or "unknown". Never the raw address. */
     ipKey: string;
     session: CurrentSession | null;
+    /** The browser's key (HMAC of its cookie): what owns a visitor's data. Null only without a session secret. */
+    guestKey: string | null;
   };
 };

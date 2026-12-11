@@ -9,6 +9,7 @@ import {
   STEPS_TITLE,
   WORKSPACES,
 } from "@/components/scene/stage";
+import { DOCS } from "@/content/docs";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 /** A plain summary of the site for language models (llmstxt.org), built from the page copy. */
@@ -22,7 +23,7 @@ export function GET() {
     "",
     "## Workspaces",
     "",
-    ...WORKSPACES.map((ws) => `- ${ws.name}: ${ws.line}`),
+    ...WORKSPACES.map((ws) => `- [${ws.name}](${SITE_URL}/features/${ws.slug}): ${ws.line}`),
     "",
     `## ${STEPS_TITLE}`,
     "",
@@ -45,6 +46,10 @@ export function GET() {
     "## Links",
     "",
     `- [Home](${SITE_URL}/)`,
+    `- [Docs](${SITE_URL}/docs): how to use each workspace`,
+    ...DOCS.filter((doc) => doc.slug).map((doc) => `- [${doc.title}](${SITE_URL}/docs/${doc.slug}): ${doc.description}`),
+    `- [Limitations](${SITE_URL}/limitations)`,
+    `- [Status](${SITE_URL}/status)`,
     "",
   ];
   return new Response(lines.join("\n"), {

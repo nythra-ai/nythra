@@ -5,19 +5,18 @@ import type { AppEnv } from "../lib/app-env";
 import { auditStatement } from "../lib/audit";
 import { fail, readJson } from "../lib/http";
 import { sendEmail } from "../lib/mailer";
-import { clearSessionCookie, ensureGuestCookie } from "../lib/session";
-import { deletionStatements } from "../deletion";
+import { GUEST_COOKIE, clearSessionCookie } from "../lib/session";
+import { NO_OWNER, ownerKey } from "../lib/owner";
+import { deleteCookie } from "hono/cookie";
+import { browserDeletionStatements, deletionStatements } from "../deletion";
 import { emailKey } from "./auth";
 
 export const account = new Hono<AppEnv>();
 
-/** Who is signed in. Guests get a random guest id cookie (for guest quotas) and `user: null`. */
+/** Who is signed in: always null for visitors (operators only can sign in). The browser cookie is set by the API middleware. */
 account.get("/me", async (c) => {
   const { session } = c.var;
-  if (!session) {
-    await ensureGuestCookie(c);
-    return c.json<MeResponse>({ user: null });
-  }
+  if (!session) return c.json<MeResponse>({ user: null });
   const methods: SignInMethod[] = ["email"];
   if (session.user.googleSub) methods.push("google");
   return c.json<MeResponse>({
@@ -86,5 +85,19 @@ account.post("/account/delete", async (c) => {
     // The data is already gone; a missing confirmation email must not undo or block that.
     console.error("Deletion confirmation email could not be sent");
   }
+  return c.json({ ok: true });
+});
+
+/**
+ * "Delete everything from this browser": every conversation, task, watcher, inbox event and saved result
+ * this browser made, its settings and counters. The browser gets a fresh, empty id afterwards.
+ */
+account.post("/browser/delete", async (c) => {
+  const owner = ownerKey(c);
+  if (!owner) return fail(c, 401, NO_OWNER);
+  const body = await readJson(c);
+  if (body?.confirm !== DELETE_CONFIRMATION) return fail(c, 400, `Type ${DELETE_CONFIRMATION} to confirm.`);
+  await c.env.DB.batch([...browserDeletionStatements(c.env.DB, owner), auditStatement(c.env.DB, null, "browser.deleted")]);
+  deleteCookie(c, GUEST_COOKIE, { prefix: "host", httpOnly: true, sameSite: "Lax" });
   return c.json({ ok: true });
 });

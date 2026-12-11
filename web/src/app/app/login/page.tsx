@@ -4,16 +4,16 @@ import { LoginForm } from "./LoginForm";
 import styles from "../app.module.css";
 
 export const metadata: Metadata = {
-  title: "Sign in — Nythra",
+  title: "Operator sign-in — Nythra",
   alternates: { canonical: "/app/login" },
 };
 
 export default function LoginPage() {
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>Sign in</h1>
+      <h1 className={styles.title}>Operator sign-in</h1>
       <p className={styles.lead}>
-        No password to remember. If you are new, signing in creates your account.
+        This page is only for the people who run Nythra. Visitors never need to sign in: everything works without an account.
       </p>
       <Suspense fallback={<p className={styles.muted}>Loading…</p>}>
         <LoginForm />
