@@ -9,6 +9,7 @@ export type AuditAction =
   | "browser.deleted"
   | "admin.pause"
   | "admin.unpause"
+  | "admin.report"
   | "guardian.propose"
   | "guardian.approve"
   | "guardian.execute"

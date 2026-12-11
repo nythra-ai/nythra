@@ -99,3 +99,5 @@ export { LIBRARY_KINDS, isLibraryKind } from "./library";
 export type { FileAnswerContent, LibraryItemSummary, LibraryKind, LibraryResponse, SaveToLibraryRequest, Seal, SlopCheckContent } from "./library";
 export { GUARDIAN_ACTIONS } from "./guardian";
 export type { GuardianAction, GuardianProposal, GuardianResponse, ProposalStatus, ProposeRequest } from "./guardian";
+export { REPORT_KINDS, REPORT_LIMITS } from "./reports";
+export type { AdminReport, ReportKind } from "./reports";

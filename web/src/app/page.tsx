@@ -4,6 +4,8 @@ import { WorkspaceMenu } from "@/components/WorkspaceMenu";
 import { CardLinks } from "@/components/CardLinks";
 import { BackToTop } from "@/components/BackToTop";
 import { NythraMark } from "@/components/NythraMark";
+import { FooterBlend } from "@/components/FooterBlend";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import {
   CLOSING_LINE,
@@ -155,6 +157,8 @@ export default function Home() {
           </div>
         </section>
       </main>
+      <SiteFooter variant="landing" />
+      <FooterBlend />
     </>
   );
 }

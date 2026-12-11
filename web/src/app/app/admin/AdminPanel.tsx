@@ -6,6 +6,7 @@ import type { AdminOverview, AdminTestAiResponse, AdminTestSearchResponse, CostR
 import { apiGet, apiPost } from "@/lib/api";
 import { refreshStatus } from "@/lib/status";
 import styles from "../app.module.css";
+import { AdminReports } from "./AdminReports";
 
 type State = { kind: "loading" } | { kind: "denied" } | { kind: "error"; message: string } | { kind: "ready"; data: AdminOverview };
 
@@ -170,6 +171,8 @@ export function AdminPanel() {
           through the <Link href="/app/guardian" className={styles.textLink}>guardians</Link>.
         </p>
       </section>
+
+      <AdminReports />
 
       <section className={styles.card} aria-labelledby="budget-title">
         <div className={styles.cardHead}>

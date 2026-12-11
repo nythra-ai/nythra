@@ -22,6 +22,21 @@
   pointer-events: auto;
 }
 
+/* Once the footer rises over the scene, a soft shade keeps its links from
+   running under the header (--footer-in is set by FooterBlend on the landing). */
+.overlay::before {
+  content: "";
+  position: absolute;
+  top: -18px;
+  right: -24px;
+  left: -24px;
+  z-index: -1;
+  height: 130px;
+  background: linear-gradient(to bottom, #0b0812 0%, rgba(11, 8, 18, 0.85) 55%, rgba(11, 8, 18, 0) 100%);
+  opacity: var(--footer-in, 0);
+  pointer-events: none;
+}
+
 .page {
   max-width: 1200px;
   margin: 0 auto;

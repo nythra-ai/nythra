@@ -168,7 +168,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;display:block;overflow-
 .light{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.light-red{background:#ff8a8a}.light-yellow{background:#f2cf6b}.light-green{background:#8fdcaa}code{font-size:13px;overflow-wrap:anywhere}footer{margin-top:40px;color:#A79FB8;font-size:14px}`;
 
 /** A whole HTML page for a saved result. `preview` adds a line for the owner. */
-export function renderItemPage(item: RenderItem, options: { preview?: boolean; origin?: string } = {}): string {
+export function renderItemPage(item: RenderItem, options: { preview?: boolean; origin?: string; pageUrl?: string } = {}): string {
   const label = item.verified
     ? `<span class="label ok" data-testid="verified-label">Unedited · verified</span>`
     : `<span class="label bad" data-testid="unverified-label">Not verified: this content changed after it was saved</span>`;
@@ -186,7 +186,7 @@ export function renderItemPage(item: RenderItem, options: { preview?: boolean; o
 ${options.preview ? `<p class="muted">Preview of your saved result. This is how it looks to anyone with its share link.</p>` : ""}
 <h1>${esc(item.title)}</h1><p class="muted">${esc(LIBRARY_KINDS[item.kind].label)} · ${esc(made)}</p>${label}<p class="muted">${esc(explain)}</p>
 <article data-testid="shared-content">${BODY[item.kind](item.content)}</article>
-<footer>Shared from <a href="${esc(options.origin ?? "")}/">Nythra</a>, an AI agent that does the work. The person who shared this can turn the link off at any time.</footer></main></body></html>`;
+<footer>Shared from <a href="${esc(options.origin ?? "")}/">Nythra</a>, an AI agent that does the work. The person who shared this can turn the link off at any time.${options.pageUrl ? ` <a href="${esc(options.origin ?? "")}/report?kind=shared-link&amp;url=${esc(encodeURIComponent(options.pageUrl))}" data-testid="report-page">Report this page</a>` : ""}</footer></main></body></html>`;
 }
 
 /** A plain page for links that do not (or no longer) exist. */

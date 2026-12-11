@@ -9,7 +9,7 @@ test.beforeEach(() => {
   d1("DELETE FROM quota_usage");
 });
 
-const PAGES = ["/", "/features", "/features/research-desk", "/features/studio", "/docs", "/docs/shield", "/status", "/limitations", "/bot", "/app", "/app/chat", "/app/login", "/app/research", "/app/files", "/app/shield", "/app/visibility", "/app/studio", "/app/library", "/app/watchers", "/app/inbox", "/app/tasks", "/app/account"];
+const PAGES = ["/", "/privacy", "/terms", "/report", "/features", "/features/research-desk", "/features/studio", "/docs", "/docs/shield", "/status", "/limitations", "/bot", "/app", "/app/chat", "/app/login", "/app/research", "/app/files", "/app/shield", "/app/visibility", "/app/studio", "/app/library", "/app/watchers", "/app/inbox", "/app/tasks", "/app/account"];
 
 async function signedIn(browser: Browser, label: string) {
   void label;

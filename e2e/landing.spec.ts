@@ -32,7 +32,8 @@ test("Open app in the header opens the app", async ({ page }) => {
 
 test("the closing links to the app, Status and Limitations, and Back to the top returns", async ({ page }) => {
   await page.waitForTimeout(1500);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // The closing scene (the footer follows it, further down).
+  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 14.4));
   await expect(page.getByRole("heading", { name: "Nythra is still being built" })).toBeInViewport({ timeout: 8000 });
   expect(await progress(page)).toBeGreaterThan(12);
   const closing = page.locator('section[aria-labelledby="closing-title"]');

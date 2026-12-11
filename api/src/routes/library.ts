@@ -226,6 +226,9 @@ export async function sharePage(request: Request, env: AppEnv["Bindings"], secre
   if (!row) return missing();
   await env.DB.prepare("UPDATE shares SET views = views + 1 WHERE token_hash = ?1").bind(hash).run();
   const verified = await verifyItem(secret, fieldsOf(row));
-  const html = renderItemPage({ kind: row.kind, title: row.title, origin: row.origin, producedAt: row.produced_at, createdAt: row.created_at, content: parsed(row.content), verified }, { origin });
+  const html = renderItemPage(
+    { kind: row.kind, title: row.title, origin: row.origin, producedAt: row.produced_at, createdAt: row.created_at, content: parsed(row.content), verified },
+    { origin, pageUrl: `${origin}/s/${token}` },
+  );
   return new Response(request.method === "HEAD" ? null : html, { headers: PAGE_HEADERS });
 }

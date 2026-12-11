@@ -1,46 +1,75 @@
 import Link from "next/link";
+import { NythraMark } from "./NythraMark";
 import { WORKSPACES } from "./scene/stage";
 import styles from "./SiteFooter.module.css";
 
-/** Links at the foot of public pages. */
-export function SiteFooter() {
+/**
+ * The foot of every public page (and of the landing, under its last scene): Product, Resources and Legal.
+ * Every link goes to a page that exists; there are no social links until real accounts exist.
+ */
+export function SiteFooter({ variant = "page" }: { variant?: "landing" | "page" }) {
+  const onLanding = variant === "landing";
+  const columns: { title: string; links: { label: string; href: string; hash?: boolean }[] }[] = [
+    {
+      title: "Product",
+      links: [
+        { label: "Open the app", href: "/app/chat" },
+        ...WORKSPACES.map((ws) => ({ label: ws.name, href: `/features/${ws.slug}` })),
+        { label: "Library", href: "/app/library" },
+      ],
+    },
+    {
+      title: "Resources",
+      links: [
+        { label: "Docs", href: "/docs" },
+        { label: "How it works", href: onLanding ? "#how-it-works" : "/#how-it-works", hash: true },
+        { label: "Limitations", href: "/limitations" },
+        { label: "Status", href: "/status" },
+        { label: "NythraBot", href: "/bot" },
+        { label: "llms.txt", href: "/llms.txt", hash: true },
+      ],
+    },
+    {
+      title: "Legal",
+      links: [
+        { label: "Privacy", href: "/privacy" },
+        { label: "Terms", href: "/terms" },
+        { label: "Report a problem", href: "/report" },
+      ],
+    },
+  ];
+
   return (
-    <footer className={styles.footer}>
+    <footer className={onLanding ? styles.landing : styles.footer} data-testid="site-footer">
       <div className={styles.columns}>
-        <nav aria-label="All workspaces">
-          <p className={styles.title}>Workspaces</p>
-          <ul>
-            {WORKSPACES.map((ws) => (
-              <li key={ws.slug}>
-                <Link href={`/features/${ws.slug}`}>{ws.name}</Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <nav aria-label="Help">
-          <p className={styles.title}>Help</p>
-          <ul>
-            <li>
-              <Link href="/docs">Docs</Link>
-            </li>
-            <li>
-              <Link href="/limitations">Limitations</Link>
-            </li>
-            <li>
-              <Link href="/status">Status</Link>
-            </li>
-            <li>
-              <Link href="/bot">NythraBot</Link>
-            </li>
-          </ul>
-        </nav>
-        <div>
-          <p className={styles.title}>Nythra</p>
-          <p className={styles.note}>An AI agent that does the work. Free to use, within a daily limit.</p>
-          <Link href="/app/chat" className={styles.cta}>
-            Open app
-          </Link>
-        </div>
+        {columns.map((column) => (
+          <nav key={column.title} aria-label={column.title}>
+            <p className={styles.title}>{column.title}</p>
+            <ul>
+              {column.links.map((link) => (
+                <li key={link.label}>
+                  {/* Plain anchors for in-page and non-page targets; Next links for pages. */}
+                  {link.hash ? (
+                    <a href={link.href} className={styles.link}>
+                      {link.label}
+                    </a>
+                  ) : (
+                    <Link href={link.href} className={styles.link}>
+                      {link.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+      <div className={styles.bottom}>
+        <span className={styles.brand}>
+          <NythraMark id={`footer-mark-${variant}`} className={styles.mark} />
+          Nythra
+        </span>
+        <span className={styles.note}>The agent that does the work. No sign-up, free within a daily limit.</span>
       </div>
     </footer>
   );

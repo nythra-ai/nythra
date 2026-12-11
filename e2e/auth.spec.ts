@@ -225,6 +225,7 @@ test("a code works only once", async ({ browser }) => {
 
 test("a failed or missing human check sends no code", async ({ request }) => {
   const email = operatorEmail(7);
+  d1(`DELETE FROM dev_outbox WHERE to_email = ${sqlString(email)}`);
   // This Worker uses Cloudflare's "always fails" Turnstile secret, checked live with siteverify.
   const failed = await request.post(`${REJECT_URL}/api/auth/email/start`, {
     headers: apiHeaders(uniqueIp(), REJECT_URL),

@@ -132,3 +132,31 @@ test("the sitemap and llms.txt list the workspace pages and the docs", async ({ 
   expect(llms).toContain("/features/research-desk");
   expect(llms).toContain("/docs/library-and-sharing");
 });
+
+test("the footer: every link opens a real page", async ({ page, request }) => {
+  await page.goto("/privacy");
+  const footer = page.getByTestId("site-footer");
+  for (const title of ["Product", "Resources", "Legal"]) await expect(footer.getByRole("navigation", { name: title })).toBeVisible();
+  const hrefs = await footer.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+  expect(hrefs).toEqual(expect.arrayContaining(["/privacy", "/terms", "/report", "/docs", "/limitations", "/status", "/bot", "/llms.txt", "/app/chat"]));
+  for (const href of hrefs.filter((item) => !item.includes("#"))) {
+    expect((await request.get(href)).status(), href).toBe(200);
+  }
+  // No social links until real accounts exist.
+  expect(hrefs.some((href) => /twitter|x\.com|github\.com/.test(href))).toBe(false);
+  // The landing ends with the same footer, under its last scene.
+  await page.goto("/");
+  await expect(page.getByTestId("site-footer").getByRole("link", { name: "Report a problem" })).toHaveAttribute("href", "/report");
+});
+
+test("Privacy and Terms describe the real data rules", async ({ page }) => {
+  const limits = readFileSync(path.join(__dirname, "../shared/src/limits.ts"), "utf8");
+  const inactive = /inactiveDays: (\d+)/.exec(limits)![1];
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy" })).toBeVisible();
+  await expect(page.getByText("__Host-nythra_guest")).toBeVisible();
+  await expect(page.getByText(`has not visited for ${inactive} days`)).toBeVisible();
+  await page.goto("/terms");
+  await expect(page.getByRole("heading", { level: 1, name: "Terms" })).toBeVisible();
+  await expect(page.getByText("Shield is defensive and passive")).toBeVisible();
+});

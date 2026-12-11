@@ -188,3 +188,15 @@ describe("public status", () => {
     ]);
   });
 });
+
+describe("reports", () => {
+  it("checks the kind, the length and the link before storing a report", async () => {
+    const { reportProblem } = await import("../src/routes/reports");
+    expect(reportProblem({ kind: "broken", details: "The PDF export opens an empty file." })).toMatchObject({ kind: "broken", url: null, contact: null });
+    expect(reportProblem({ kind: "nope", details: "The PDF export opens an empty file." })).toHaveProperty("error");
+    expect(reportProblem({ kind: "broken", details: "too short" })).toHaveProperty("error");
+    expect(reportProblem({ kind: "broken", details: "x".repeat(4001) })).toHaveProperty("error");
+    expect(reportProblem({ kind: "shared-link", details: "This shared page is a phishing copy.", url: "javascript:alert(1)" })).toHaveProperty("error");
+    expect(reportProblem({ kind: "shared-link", details: "This shared page is a phishing copy.", url: "https://nythra.example/s/abc" })).toMatchObject({ url: "https://nythra.example/s/abc" });
+  });
+});

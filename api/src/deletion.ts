@@ -37,6 +37,7 @@ export const BROWSER_DATA_STEPS: BrowserStep[] = [
   { table: "messages", statement: (db, owner) => db.prepare("DELETE FROM messages WHERE owner = ?1").bind(owner) },
   { table: "conversations", statement: (db, owner) => db.prepare("DELETE FROM conversations WHERE owner = ?1").bind(owner) },
   { table: "browser_prefs", statement: (db, owner) => db.prepare("DELETE FROM browser_prefs WHERE owner = ?1").bind(owner) },
+  { table: "reports", statement: (db, owner) => db.prepare("DELETE FROM reports WHERE owner = ?1").bind(owner) },
   { table: "quota_usage", statement: (db, owner) => db.prepare("DELETE FROM quota_usage WHERE subject = ?1").bind(owner) },
   {
     // instr, not LIKE: D1 rejects LIKE patterns this long ("pattern too complex").

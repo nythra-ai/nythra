@@ -12,9 +12,11 @@ import { GateError, gateOf, startAi } from "../lib/gateway";
 import { fail, readJson } from "../lib/http";
 import { isPaused, setPausedStatement } from "../lib/settings";
 import { tavilySearch } from "../lib/tavily";
+import { adminReports } from "./reports";
 import { shiftDay, startOfUtcDay, utcDay, utcMonth } from "../lib/time";
 
 export const admin = new Hono<AppEnv>();
+
 
 /** Admins only (emails in ADMIN_EMAILS). Everyone else gets a plain 404: the page does not exist for them. */
 admin.use("*", async (c, next) => {
@@ -147,3 +149,6 @@ admin.post("/test-search", async (c) => {
     throw error;
   }
 });
+
+// Reports from "Report a problem", behind the same admin guard.
+admin.route("/", adminReports);
