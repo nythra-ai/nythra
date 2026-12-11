@@ -9,6 +9,9 @@
 // Shield's Site Check uses two "sites":
 //   :8790/headers/good      correct security headers, a well-set cookie, and /.well-known/security.txt
 //   :8791/headers/bad       missing and wrong headers, version disclosure, a loose cookie, no security.txt
+//
+// Studio's Slop Check: /studio/sloppy, /studio/clean and /studio/poor serve e2e/fixtures/studio/*.html.
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 const pages = new Map();
@@ -71,6 +74,8 @@ createServer((request, response) => {
     });
     return response.end(PAGE);
   }
+  const studio = /^\/studio\/(sloppy|clean|poor)$/.exec(path);
+  if (studio) return send(200, readFileSync(new URL(`../fixtures/studio/${studio[1]}.html`, import.meta.url), "utf8"));
   if (path.startsWith("/private/")) return send(200, "<html><body><main><p>This page is for people only. Bots were asked not to read it in robots.txt.</p></main></body></html>");
   if (path.startsWith("/pages/")) {
     if (request.method === "PUT") {

@@ -15,6 +15,15 @@ export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 3) + 4;
 }
 
+/** Tokens a model counts for one image (about 1,600 px on the long side). */
+export const IMAGE_TOKENS = 1600;
+
+/** Estimated input tokens of a message's content: text, plus a fixed amount per image. */
+export function estimateContentTokens(content: string | { type: string; text?: string }[]): number {
+  if (typeof content === "string") return estimateTokens(content);
+  return content.reduce((sum, part) => sum + (part.type === "text" ? estimateTokens(part.text ?? "") : IMAGE_TOKENS), 0);
+}
+
 export function estimateCostUsd(model: ModelInfo, inputTokens: number, outputTokens: number): number {
   return (inputTokens * model.inputPerMillion + outputTokens * model.outputPerMillion) / 1_000_000;
 }

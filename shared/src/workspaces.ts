@@ -10,7 +10,7 @@ export const WORKSPACE_INFO: Record<WorkspaceId, { name: string; live: boolean }
   files: { name: "File Lab", live: true },
   watchers: { name: "Watchers", live: true },
   shield: { name: "Shield", live: true },
-  studio: { name: "Studio", live: false },
+  studio: { name: "Studio", live: true },
   visibility: { name: "Visibility Check", live: true },
 };
 

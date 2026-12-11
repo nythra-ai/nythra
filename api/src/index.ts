@@ -16,6 +16,7 @@ import { status } from "./routes/status";
 import { files } from "./routes/files";
 import { shield } from "./routes/shield";
 import { visibility } from "./routes/visibility";
+import { studio } from "./routes/studio";
 import { tasks } from "./routes/tasks";
 import { cleanUp } from "./tasks/cleanup";
 import { dispatchDue } from "./watchers/workflow";
@@ -46,12 +47,15 @@ api.use("*", async (c, next) => {
 api.use("*", csrfGuard);
 // Small bodies everywhere, except where a guest sends their conversation from the tab (up to 60,000 characters).
 const tooLarge = bodyLimit({ maxSize: 16 * 1024, onError: (c) => c.json<ApiError>({ error: "Request is too large." }, 413) });
+// A screenshot for Design Review (resized in the browser first).
+const imageSized = bodyLimit({ maxSize: 6 * 1024 * 1024, onError: (c) => c.json<ApiError>({ error: "The image is too large." }, 413) });
 const conversationSized = bodyLimit({
   maxSize: 256 * 1024,
   onError: (c) => c.json<ApiError>({ error: "Request is too large." }, 413),
 });
 api.use("*", async (c, next) => {
   const path = c.req.path;
+  if (path === "/api/studio/review") return imageSized(c, next);
   return path === "/api/chat" || path === "/api/tasks" ? conversationSized(c, next) : tooLarge(c, next);
 });
 
@@ -94,6 +98,7 @@ api.route("/", files);
 api.route("/", watchers);
 api.route("/", shield);
 api.route("/", visibility);
+api.route("/", studio);
 api.route("/admin", admin);
 api.route("/dev", dev);
 

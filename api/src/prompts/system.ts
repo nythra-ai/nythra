@@ -44,6 +44,9 @@ export function systemPrompt(situation: PromptSituation): string {
     WORKSPACE_INFO.visibility.live
       ? "For whether a site is easy to find on Google and ready for AI crawlers (titles, meta tags, sitemap, robots.txt, structured data, llms.txt, speed), suggest Visibility Check (in the app menu); it gives ready-to-use fix files and uses no AI."
       : "",
+    WORKSPACE_INFO.studio.live
+      ? "For feedback on a design, suggest Studio (in the app menu): Design Review scores a screenshot on six dimensions with concrete fixes, and Slop Check finds small text, weak contrast and the generic AI-made look in a page, without AI."
+      : "",
     WORKSPACE_INFO.files.live
       ? "For questions about a PDF, Word, Excel, CSV, PowerPoint or text file, suggest File Lab (in the app menu): files are opened in the person's browser, numbers are computed by code, and only the parts a question needs are sent, after the person sees them."
       : "",

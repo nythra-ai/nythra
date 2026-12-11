@@ -5,7 +5,9 @@
 
 import { withDeadline } from "./deadline";
 
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+/** A message: text, or (for vision models) text and images. */
+export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string | ContentPart[] };
 
 export type ChatUsage = { tokensIn: number; tokensOut: number; costUsd: number | null };
 

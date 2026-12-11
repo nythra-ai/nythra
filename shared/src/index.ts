@@ -91,3 +91,4 @@ export type { Finding, Grade, Reference, Severity, ShieldCheckKind, ShieldReport
 export { injectionReport } from "./shield-injection";
 export { AI_BOTS } from "./visibility";
 export type { AiBotAccess, FixFile, SchemaItem, Speed, SpeedMetric, VisibilityReport } from "./visibility";
+export type { DesignReview, ReviewDimension, ReviewDimensionId, ReviewPoint } from "./studio";

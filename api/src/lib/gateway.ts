@@ -4,7 +4,7 @@ import type { BudgetMode, ModelRole, QuotaKind } from "@nythra/shared";
 import { MODELS } from "@nythra/shared";
 import type { AppEnv } from "./app-env";
 import type { Config } from "./config";
-import { budgetMode, estimateCostUsd, estimateTokens, modelLadder, readBudget, reserveBudget, settleBudget } from "./budget";
+import { budgetMode, estimateContentTokens, estimateCostUsd, estimateTokens, modelLadder, readBudget, reserveBudget, settleBudget } from "./budget";
 import { hmacHex } from "./crypto";
 import { ledgerStatement } from "./ledger";
 import type { ChatMessage, ChatUsage } from "./openrouter";
@@ -145,7 +145,7 @@ export async function startAi(gate: Gate, request: AiRequest): Promise<AiCall> {
     const row = await readBudget(db, day);
     const mode = budgetMode(row.spent_usd, row.reserved_usd, budget, config.limits.aiCheaperModelAt);
     const build = typeof request.messages === "function" ? request.messages : () => request.messages as ChatMessage[];
-    const inputTokens = build("normal").reduce((sum, message) => sum + estimateTokens(message.content), 0);
+    const inputTokens = build("normal").reduce((sum, message) => sum + estimateContentTokens(message.content), 0);
 
     // Reserve the estimate for the best model that still fits; the free model always fits.
     let model = MODELS.free;
