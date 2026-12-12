@@ -18,13 +18,6 @@
   }
 }
 
-/* Side by side, the canvas can reach up beside the text so the chain comes from higher. */
-@media (min-width: 901px) {
-  .canvas {
-    top: -60px;
-  }
-}
-
 .crumb {
   margin-bottom: 18px;
   font-family: var(--font-mono), monospace;
@@ -103,8 +96,6 @@
 .canvas {
   position: absolute;
   inset: 0;
-  /* The chain fades in from above instead of being cut by the edge of the canvas. */
-  mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 84%, transparent 100%);
 }
 
 .staticCard {

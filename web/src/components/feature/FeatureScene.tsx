@@ -4,15 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { display, mono } from "@/app/fonts";
-import { Chain } from "../scene/Chain";
 import { FresnelRimMaterial } from "../scene/FresnelRim";
 import { GlassLighting } from "../scene/GlassLighting";
 import { createRandom } from "../scene/GoldDust";
 import { CARD_H, CARD_W, TEX_H, TEX_W, createCardShell, drawCard, imageFragment, textFragment, uvVertex } from "../scene/WorkspaceCard";
 import { WORKSPACES } from "../scene/stage";
 
-/** One glass workspace card hanging from the chain, as on the landing page, but light: no post-processing. */
-function HangingCard({ index }: { index: number }) {
+/** One glass workspace card floating on its own, as on the landing page, but light: no post-processing. */
+function FloatingCard({ index }: { index: number }) {
   const ws = WORKSPACES[index]!;
   const group = useRef<THREE.Group>(null);
   const image = useRef<THREE.ShaderMaterial>(null);
@@ -65,7 +64,7 @@ function HangingCard({ index }: { index: number }) {
     const t = state.clock.elapsedTime;
     arrived.current ??= t;
     if (group.current) {
-      // A slow swing on the chain, leaning a little towards the pointer.
+      // A slow drift, leaning a little towards the pointer.
       const g = group.current;
       g.rotation.y = Math.sin(t * 0.45) * 0.22 + state.pointer.x * 0.18;
       g.rotation.x = -state.pointer.y * 0.08;
@@ -80,10 +79,6 @@ function HangingCard({ index }: { index: number }) {
 
   return (
     <group ref={group}>
-      {/* The chain runs behind the card, as it does through the carousel on the landing page. */}
-      <group position={[0, 0, -0.2]}>
-        <Chain top={7} bottom={-0.2} />
-      </group>
       <mesh>
         <planeGeometry args={[CARD_W - 0.14, CARD_H - 0.14]} />
         <shaderMaterial ref={image} vertexShader={uvVertex} fragmentShader={imageFragment} uniforms={imageUniforms} side={THREE.DoubleSide} />
@@ -147,7 +142,7 @@ export default function FeatureScene({ index }: { index: number }) {
       <GlassLighting />
       <ambientLight intensity={0.2} />
       <Dust />
-      <HangingCard index={index} />
+      <FloatingCard index={index} />
     </Canvas>
   );
 }
