@@ -170,8 +170,15 @@ export function HeroPanel() {
     ]).then(() => {
       if (cancelled) return;
       const canvas = texture.image as HTMLCanvasElement;
-      canvas.width = width;
-      canvas.height = height;
+      if (canvas.width !== width || canvas.height !== height) {
+        // three.js keeps the GPU texture at its first size and only writes the new
+        // image into its corner, so a resize (or the adaptive resolution stepping
+        // down) left the old title showing next to a smaller new one. Dropping the
+        // GPU copy makes the next upload allocate it at the new size.
+        texture.dispose();
+        canvas.width = width;
+        canvas.height = height;
+      }
       drawHero(canvas, layout, size.height);
       texture.needsUpdate = true;
     });
