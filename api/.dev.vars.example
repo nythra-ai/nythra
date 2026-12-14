@@ -22,5 +22,8 @@ GOOGLE_CLIENT_SECRET=
 # AI gateway (phase 03). Empty = AI or web search is off.
 OPENROUTER_API_KEY=
 TAVILY_API_KEY=
+# Trade Lab market data (Twelve Data). Empty = only CSV and visitor keys.
+# The free Basic plan is internal non-display only: upgrade before public use.
+TWELVE_DATA_API_KEY=
 # Emails allowed into /app/admin (comma-separated).
 ADMIN_EMAILS=
