@@ -43,9 +43,28 @@
   padding: 18px 24px;
 }
 
-/* A round, glassy mark on the left. */
-.brand {
+/* The round, glassy mark and the name beside it, on the left. */
+.home {
   justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.wordmark {
+  font-family: var(--font-display), sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.home:focus-visible {
+  outline: none;
+}
+
+.brand {
   display: grid;
   place-items: center;
   width: 54px;
@@ -58,11 +77,15 @@
   transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
-.brand:hover,
-.brand:focus-visible {
+.home:hover .brand,
+.home:focus-visible .brand {
   border-color: rgba(237, 232, 245, 0.6);
   transform: scale(1.04);
-  outline: none;
+}
+
+.home:focus-visible .wordmark {
+  text-decoration: underline;
+  text-underline-offset: 6px;
 }
 
 .mark {
@@ -227,6 +250,14 @@
   .brand {
     width: 48px;
     height: 48px;
+  }
+
+  .home {
+    gap: 10px;
+  }
+
+  .wordmark {
+    font-size: 17px;
   }
 
   .cta {

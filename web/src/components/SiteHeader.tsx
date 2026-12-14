@@ -45,8 +45,13 @@ export function SiteHeader({ variant = "page" }: { variant?: "overlay" | "page" 
 
   return (
     <header className={variant === "overlay" ? styles.overlay : styles.page}>
-      <Link href="/" className={styles.brand} aria-label="Nythra home">
-        <NythraMark id={`header-mark-${variant}`} className={styles.mark} />
+      <Link href="/" className={styles.home} aria-label="Nythra home">
+        <span className={styles.brand}>
+          <NythraMark id={`header-mark-${variant}`} className={styles.mark} />
+        </span>
+        <span className={styles.wordmark} aria-hidden="true">
+          Nythra
+        </span>
       </Link>
       <nav className={styles.nav} aria-label="Main">
         {items}
