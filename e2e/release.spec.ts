@@ -59,7 +59,25 @@ test("Shield Site Check on Nythra itself finds only what HTTPS in production fix
   console.log("Shield on Nythra:", result.report.grade, result.report.score, JSON.stringify(result.report.findings.map((f: { id: string; severity: string }) => `${f.id}:${f.severity}`)));
   // The local test server speaks plain HTTP; everything else must already be right.
   expect(ids.filter((id) => !/https|hsts/.test(id))).toEqual([]);
+  // Nythra publishes its own security.txt.
+  expect(result.report.passed).toContain("security.txt is published with a contact.");
   await context.close();
+});
+
+test("security.txt points to the security report form and has not expired", async ({ request }) => {
+  const response = await request.get("/.well-known/security.txt");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("text/plain");
+  const body = await response.text();
+  expect(body).toContain(`Contact: ${BASE_URL}/report?kind=security`);
+  expect(body).toContain(`Canonical: ${BASE_URL}/.well-known/security.txt`);
+  expect(body).not.toMatch(/@|mailto:/);
+  const expires = Date.parse(/^Expires: (.+)$/m.exec(body)![1]!);
+  expect(expires).toBeGreaterThan(Date.now());
+  expect(expires).toBeLessThan(Date.now() + 366 * 24 * 60 * 60 * 1000);
+  // The contact link opens the form with the security kind chosen.
+  const page = await request.get("/report?kind=security");
+  expect(page.status()).toBe(200);
 });
 
 test("Visibility Check on Nythra itself has no findings", async ({ browser }) => {
