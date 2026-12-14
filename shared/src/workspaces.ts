@@ -1,8 +1,8 @@
 /**
- * The seven workspaces. `live` turns true only when a workspace works end to end; until then the
+ * The eight workspaces. `live` turns true only when a workspace works end to end; until then the
  * app does not offer it, and the assistant says plainly that it is not available yet.
  */
-export const WORKSPACE_IDS = ["research", "files", "watchers", "shield", "studio", "visibility", "quantum"] as const;
+export const WORKSPACE_IDS = ["research", "files", "watchers", "shield", "studio", "visibility", "quantum", "trade"] as const;
 export type WorkspaceId = (typeof WORKSPACE_IDS)[number];
 
 export const WORKSPACE_INFO: Record<WorkspaceId, { name: string; live: boolean }> = {
@@ -13,6 +13,7 @@ export const WORKSPACE_INFO: Record<WorkspaceId, { name: string; live: boolean }
   studio: { name: "Studio", live: true },
   visibility: { name: "Visibility Check", live: true },
   quantum: { name: "Quantum Readiness", live: true },
+  trade: { name: "Trade Lab", live: true },
 };
 
 export function isWorkspaceId(value: unknown): value is WorkspaceId {

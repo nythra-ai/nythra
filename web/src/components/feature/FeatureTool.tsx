@@ -6,6 +6,7 @@ import { Quantum } from "@/app/app/quantum/Quantum";
 import { ResearchDesk } from "@/app/app/research/ResearchDesk";
 import { Shield } from "@/app/app/shield/Shield";
 import { Studio } from "@/app/app/studio/Studio";
+import { Trade } from "@/app/app/trade/Trade";
 import { Visibility } from "@/app/app/visibility/Visibility";
 import { Watchers } from "@/app/app/watchers/Watchers";
 
@@ -27,6 +28,8 @@ export function FeatureTool({ slug }: { slug: string }) {
         return <Visibility embedded />;
       case "quantum-readiness":
         return <Quantum embedded />;
+      case "trade-lab":
+        return <Trade embedded />;
       default:
         return null;
     }

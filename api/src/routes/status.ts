@@ -9,7 +9,7 @@ import { isPaused } from "../lib/settings";
 import { nextUtcMidnight, shiftDay, utcDay } from "../lib/time";
 
 /** Quotas with a working feature behind them. A kind is listed here when its feature ships. */
-export const LIVE_QUOTAS: QuotaKind[] = ["messages", "research", "uploads", "shieldChecks", "visibilityChecks", "designReviews", "tasks"];
+export const LIVE_QUOTAS: QuotaKind[] = ["messages", "research", "uploads", "shieldChecks", "visibilityChecks", "designReviews", "tasks", "marketData"];
 
 export const status = new Hono<AppEnv>();
 
@@ -38,7 +38,7 @@ status.get("/status", async (c) => {
 });
 
 type Mode = PublicStatusResponse["mode"];
-type Keys = { ai: boolean; search: boolean; google: boolean };
+type Keys = { ai: boolean; search: boolean; google: boolean; marketData: boolean };
 
 /** What each workspace can do right now, from Pause, the budget mode and which provider keys are set. Pure. */
 export function workspaceStates(paused: boolean, mode: Mode, keys: Keys): WorkspaceState[] {
@@ -58,6 +58,10 @@ export function workspaceStates(paused: boolean, mode: Mode, keys: Keys): Worksp
       case "shield":
       case "quantum":
         return { state: "operational", note: null };
+      case "trade":
+        return keys.marketData
+          ? { state: "operational", note: null }
+          : { state: "degraded", note: "Nythra's own price data is not available on this server; CSV files, your own data key and the public records work." };
       case "visibility":
         return keys.google ? { state: "operational", note: null } : { state: "degraded", note: "Speed (PageSpeed Insights) is not available on this server yet; the other checks work." };
       case "studio":
@@ -112,7 +116,7 @@ status.get("/status/public", async (c) => {
     paused: paused.paused,
     pausedSince: paused.since ? new Date(paused.since).toISOString() : null,
     mode,
-    workspaces: workspaceStates(paused.paused, mode, { ai: Boolean(config.openRouterKey), search: Boolean(config.tavilyKey), google: Boolean(config.googleApiKey) }),
+    workspaces: workspaceStates(paused.paused, mode, { ai: Boolean(config.openRouterKey), search: Boolean(config.tavilyKey), google: Boolean(config.googleApiKey), marketData: Boolean(config.twelveDataKey) }),
     incidents: incidentsFrom(pauseEvents, days.results, config.limits.aiBudgetUsdPerDay),
     checkedAt: new Date().toISOString(),
   });

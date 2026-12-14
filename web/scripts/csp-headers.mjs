@@ -28,6 +28,9 @@ const EXTRA = {
   // PDF.js may use WebAssembly for some image formats.
   "/app/files": { script: ["'wasm-unsafe-eval'"] },
   "/features/file-lab": { script: ["'wasm-unsafe-eval'"] },
+  // Trade Lab reads House reports with PDF.js, and asks Twelve Data directly when a visitor adds their own key.
+  "/app/trade": { script: ["'wasm-unsafe-eval'"], connect: ["https://api.twelvedata.com"] },
+  "/features/trade-lab": { script: ["'wasm-unsafe-eval'"], connect: ["https://api.twelvedata.com"] },
 };
 
 function htmlFiles(dir) {
@@ -57,7 +60,7 @@ function policy(route, hashes) {
     `style-src ${list(["'self'", "'unsafe-inline'"], extra.style)}`,
     `img-src ${list(["'self'", "data:", "blob:"], extra.img)}`,
     `font-src ${list(["'self'", "data:"], extra.font)}`,
-    `connect-src ${list(["'self'", ...BROWSER_APIS])}`,
+    `connect-src ${list(["'self'", ...BROWSER_APIS], extra.connect)}`,
     `frame-src 'self' ${TURNSTILE}`,
     "worker-src 'self' blob:",
     "object-src 'none'",

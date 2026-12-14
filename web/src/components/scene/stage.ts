@@ -117,7 +117,8 @@ export function phases(p: number): Phases {
 
 /** Scroll progress at which the first card faces the camera, and the scroll per card. */
 export const CAROUSEL_START = 3.0;
-export const CARD_STEP = 0.5;
+/** Eight cards between p 3.0 and p 6.0 (the last card rests before the carousel leaves at 6.3). */
+export const CARD_STEP = 3 / 7;
 
 /**
  * Which card faces the camera, as a float from 0 to the last index.
@@ -218,6 +219,14 @@ export const WORKSPACES: Workspace[] = [
     palette: [[0.008, 0.016, 0.035], [0.1, 0.26, 0.42], [0.62, 0.64, 0.7]],
     pattern: 6,
   },
+  {
+    name: "Trade Lab",
+    slug: "trade-lab",
+    appPath: "/app/trade",
+    line: "US stock setups planned, replayed on past days and sized to your risk. Analysis only, never orders.",
+    palette: [[0.008, 0.03, 0.02], [0.05, 0.3, 0.2], [0.62, 0.5, 0.2]],
+    pattern: 7,
+  },
 ];
 
 /* ---------- Camera and view geometry ---------- */
@@ -272,11 +281,11 @@ export function heroLayout(aspect: number): HeroLayout {
 }
 
 /** The headline as a sentence (HTML, metadata) and as the lines drawn in 3D (decided 13 Dec 2026). */
-export const HERO_HEADLINE = "Seven workspaces. One agent. Real work.";
-export const HERO_TITLE = ["SEVEN WORKSPACES.", "ONE AGENT.", "REAL WORK."];
+export const HERO_HEADLINE = "Eight workspaces. One agent. Real work.";
+export const HERO_TITLE = ["EIGHT WORKSPACES.", "ONE AGENT.", "REAL WORK."];
 
 export const HERO_BODY = [
-  "Research with sources. Files read in your browser. Watchers on the pages you care about. Checks on what you build. Post-quantum checks for your keys.",
+  "Research with sources. Files read in your browser. Watchers on the pages you care about. Checks on what you build. Post-quantum checks for your keys. Stock setups tested on the past.",
   "You approve the plan; Nythra follows through.",
 ];
 
@@ -299,7 +308,7 @@ export const PRIVACY_POINTS = [
 
 /** Scene 6 (closing): back at the pendant, an honest status instead of a sign-up form. */
 export const CLOSING_TITLE = "Nythra is still being built";
-export const CLOSING_LINE = "The seven workspaces are open and free to use, within a daily limit. More is on the way.";
+export const CLOSING_LINE = "The eight workspaces are open and free to use, within a daily limit. More is on the way.";
 
 /** Honest limits; shown quietly in the closing scene, near early access. */
 export const LIMITS = [
@@ -307,6 +316,7 @@ export const LIMITS = [
   "Read scanned PDFs that have no text layer.",
   "Run active security tests on a site you haven't verified as yours.",
   "Talk by voice, or answer you on Telegram.",
+  "Place trades, show live stock prices or send price alerts.",
   "Work without limits: free use has a daily quota, so a big research job may wait a day.",
 ];
 

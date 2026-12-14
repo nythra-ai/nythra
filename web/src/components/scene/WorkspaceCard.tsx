@@ -86,6 +86,17 @@ export const imageFragment = /* glsl */ `
       float w = sin(d1 * 46.0 - t * 1.2) + sin(d2 * 46.0 - t * 1.2);
       return line(w * 0.5, 0.16) * smoothstep(1.15, 0.15, (d1 + d2) * 0.5);
     }
+    if (kind == 7) {
+      // Trade Lab: candlesticks along a slow walk, each with a thin wick.
+      float c = floor(uv.x * 20.0);
+      float fx = fract(uv.x * 20.0) - 0.5;
+      float mid = 0.5 + 0.18 * sin(c * 0.55 + t * 0.15) + 0.08 * (hash(vec2(c, 11.0)) - 0.5);
+      float body = 0.04 + 0.08 * hash(vec2(c, 13.0));
+      float wick = body + 0.05 + 0.06 * hash(vec2(c, 17.0));
+      float b = line(fx, 0.28) * step(abs(uv.y - mid), body);
+      float w = line(fx, 0.05) * step(abs(uv.y - mid), wick);
+      return max(b, w) * step(0.12, uv.x) * step(uv.x, 0.92);
+    }
     // Studio: no pattern, just colour.
     return 0.0;
   }

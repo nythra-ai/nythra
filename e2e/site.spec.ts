@@ -11,6 +11,7 @@ const WORKSPACES = [
   { slug: "studio", name: "Studio", app: "/app/studio" },
   { slug: "visibility-check", name: "Visibility Check", app: "/app/visibility" },
   { slug: "quantum-readiness", name: "Quantum Readiness", app: "/app/quantum" },
+  { slug: "trade-lab", name: "Trade Lab", app: "/app/trade" },
 ];
 
 /** The clickable area over the card that faces the camera (it moves with the card, so click by position). */
@@ -43,8 +44,8 @@ test("the header has the logo home, Features, Docs and Open app", async ({ page 
 test("the card in front opens its workspace page; a card to the side turns to the front first", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await expect(page.locator("html")).toHaveAttribute("data-scene", "on");
-  // Second card (File Lab) in front.
-  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 3.62));
+  // Second card (File Lab) in front: cards are 3/7 of a screen apart from p 3.0 (CARD_STEP in stage.ts).
+  await page.evaluate(() => window.scrollTo(0, window.innerHeight * 3.48));
   const front = page.locator('[data-testid="card-link"][data-front="true"]');
   await expect(front).toHaveAttribute("data-slug", "file-lab", { timeout: 8000 });
   await expect(page.getByTestId("explore-current")).toHaveAttribute("href", "/features/file-lab");
@@ -99,7 +100,7 @@ test("every workspace page: 3D card, real screenshots, a way into the app and th
       await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: ws.slug }).toBe(true);
     }
   }
-  // The index lists all seven.
+  // The index lists all eight.
   await page.goto("/features");
   await expect(page.locator('a[href^="/features/"]').filter({ has: page.locator("span") })).toHaveCount(WORKSPACES.length);
 });
@@ -108,7 +109,7 @@ test("the docs: every page in the sidebar opens, with previous and next links", 
   await page.goto("/docs");
   const sidebar = page.getByRole("navigation", { name: "Docs" });
   const links = await sidebar.getByRole("link").evaluateAll((items) => items.map((item) => [item.getAttribute("href"), item.textContent]));
-  expect(links).toHaveLength(12);
+  expect(links).toHaveLength(13);
   for (const [href, title] of links) {
     await page.goto(href!);
     await expect(page.getByRole("heading", { level: 1, name: title! })).toBeVisible();

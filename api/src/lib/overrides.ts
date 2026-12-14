@@ -7,7 +7,7 @@ import type { Bindings, Config, Limits } from "./config";
  * apply on top of the environment: limits, the admin list, and replaced provider keys (encrypted).
  */
 
-export const KEY_NAMES = ["OPENROUTER_API_KEY", "TAVILY_API_KEY", "RESEND_API_KEY", "GOOGLE_API_KEY"] as const;
+export const KEY_NAMES = ["OPENROUTER_API_KEY", "TAVILY_API_KEY", "RESEND_API_KEY", "GOOGLE_API_KEY", "TWELVE_DATA_API_KEY"] as const;
 export type KeyName = (typeof KEY_NAMES)[number];
 
 const encoder = new TextEncoder();
@@ -76,6 +76,7 @@ export async function applyOverrides(config: Config, rows: Row[], env: Pick<Bind
       if (name === "OPENROUTER_API_KEY") next.openRouterKey = value;
       if (name === "TAVILY_API_KEY") next.tavilyKey = value;
       if (name === "GOOGLE_API_KEY") next.googleApiKey = value;
+      if (name === "TWELVE_DATA_API_KEY") next.twelveDataKey = value;
       if (name === "RESEND_API_KEY") next.email = { resendKey: value, from: config.email?.from ?? env.EMAIL_FROM ?? "Nythra <onboarding@resend.dev>", sendInDev: config.email?.sendInDev ?? env.EMAIL_SEND_IN_DEV === "1" };
     }
   }

@@ -19,6 +19,7 @@ export const LIMITS = {
     shieldChecksPerDay: 15,
     visibilityChecksPerDay: 15,
     designReviewsPerDay: 10,
+    marketDataPerDay: 60,
   },
   /**
    * Per browser. There are no visitor accounts (owner decision, 11 Dec 2026): everyone uses Nythra
@@ -37,6 +38,24 @@ export const LIMITS = {
     activeTasks: 3,
     /** Visibility Checks per day (a Full Site Check also uses a Shield check). */
     visibilityChecksPerDay: 5,
+    /** Trade Lab price loads from Nythra's own market data key (CSV and a visitor's own key are free). */
+    marketDataPerDay: 20,
+  },
+  /**
+   * Trade Lab's shared market data key (Twelve Data). Kept under the plan's own limits: the free
+   * Basic plan allows 8 requests a minute and 800 a day (checked 15 Dec 2026).
+   */
+  marketData: {
+    providerPerMinute: 8,
+    providerPerDay: 780,
+    /** How long a price series is reused for everyone, in seconds. */
+    cacheIntradaySeconds: 5 * 60,
+    cacheDailySeconds: 60 * 60,
+  },
+  /** Trade Lab's official sources (SEC EDGAR, the House Clerk), read through the server. */
+  officialData: {
+    /** Requests one browser can make per hour. */
+    perBrowserPerHour: 60,
   },
   watchers: {
     /** Pages one watcher may follow (a competitor watcher follows several). */

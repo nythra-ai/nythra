@@ -13,7 +13,7 @@ import {
 import styles from "./WorkspaceMenu.module.css";
 
 /**
- * Lists the seven workspaces beside the carousel. The card facing the camera is
+ * Lists the eight workspaces beside the carousel. The card facing the camera is
  * marked as current; choosing another turns the carousel to it.
  */
 export function WorkspaceMenu() {

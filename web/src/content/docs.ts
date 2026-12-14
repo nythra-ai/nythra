@@ -23,7 +23,7 @@ export const DOCS: DocPage[] = [
       {
         heading: "What Nythra is",
         blocks: [
-          { p: "Nythra is an AI agent that does the work, in seven workspaces: Research Desk, File Lab, Watchers, Shield, Studio, Visibility Check and Quantum Readiness. Chat is the door to all of them." },
+          { p: "Nythra is an AI agent that does the work, in eight workspaces: Research Desk, File Lab, Watchers, Shield, Studio, Visibility Check, Quantum Readiness and Trade Lab. Chat is the door to all of them." },
           { p: "Bigger jobs run as tasks. Nythra shows you a plan first, and nothing runs until you approve it. While it works you can follow every step, and afterwards you can see how it got its result." },
         ],
       },
@@ -362,6 +362,77 @@ export const DOCS: DocPage[] = [
               "Only check what you own or are allowed to check. Nothing is attacked, logged in to or decrypted.",
             ],
           },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "trade-lab",
+    title: "Trade Lab",
+    description: "US stock analysis: opening-range breakouts and RSI bounces, replays, Time Machine, position sizing, SEC filings and House trade reports.",
+    group: "Workspaces",
+    app: { href: "/app/trade", label: "Open Trade Lab" },
+    sections: [
+      {
+        heading: "Not financial advice",
+        blocks: [
+          { p: "Trade Lab shows what past prices and public records say. It does not tell you what to buy or sell, past results (real or simulated) do not promise future ones, and it never places orders. Nythra's chat will not give buy or sell advice either." },
+        ],
+      },
+      {
+        heading: "Price data",
+        blocks: [
+          {
+            ul: [
+              `Nythra's data: type a US stock symbol, choose 5-minute bars (about 3 months) or daily bars (about 4 years) and press “Load prices”. The prices come from Twelve Data through Nythra, up to ${U.marketDataPerDay} loads a day per browser. They are not live: a series is reused for a few minutes (daily bars for an hour).`,
+              "Your CSV file: an export from TradingView, a broker or Nasdaq's historical data page, with a date (or time), open, high, low and close. Daily, 5-minute and 1-minute bars work (1-minute bars are combined into 5-minute bars). The file is read in your browser and never uploaded. Times without a time zone are read as New York exchange time; bars outside 09:30–16:00 are left out, and Trade Lab says so.",
+              "Your own data key: paste a free Twelve Data key. It is kept only in this browser, which asks Twelve Data directly, so Nythra's server never sees the key or the prices. Twelve Data's free plan allows 8 requests a minute and 800 a day. “Forget the key” removes it.",
+            ],
+          },
+        ],
+      },
+      {
+        heading: "The two setups",
+        blocks: [
+          {
+            ul: [
+              "Opening-range breakout (5-minute bars): the high and low of the first 5, 15 or 30 minutes make the range. The rule buys when a bar closes above the range high before the last entry time, with the stop at the middle or the low of the range and the target a multiple of the risk (R). A trade still open at the close is sold there.",
+              "RSI bounce (daily bars): the 14-day RSI compares recent gains with losses. The rule buys at the close on the day RSI climbs back above the oversold level (30 unless you change it), with the stop at the lowest low of the last 5 days, and sells after 10 days if neither stop nor target is hit.",
+            ],
+          },
+          { p: "In every bar the stop is checked before the target, so a bar that touches both counts as a loss. Results are in R: +2R means twice the planned risk was made, −1R means the planned risk was lost. Long trades only." },
+        ],
+      },
+      {
+        heading: "Replay and Time Machine",
+        blocks: [
+          { p: "“The rule on past data” plays the same rule on every past session or day in the data: the number of trades, the share of winners, the average and total result, and the deepest drop of the running total." },
+          { p: "Time Machine (5-minute bars, at least 20 full sessions) plays the rule on 10,000 made-up days. Each simulated bar is a real bar from the same time of day, give or take 10 minutes, taken from a random past session; the days keep the stock's rhythm without repeating a real day. It runs in your browser, with the same seed (19) every time, so the same data and settings give the same result." },
+          { p: "The verdict says “too few trades” below 10 trades, “made money on average” only if the replay's 90% range is above zero and Time Machine agrees, “lost money” when both are below zero, and “close to a coin flip” otherwise." },
+        ],
+      },
+      {
+        heading: "Position size and risk check",
+        blocks: [
+          { p: "Press “Size this trade” under a plan, or type an entry and a stop. Give your capital, the most to lose on one trade and in one day (percent of capital) and what you lost today. Trade Lab gives the number of shares that keeps a loss at the stop within your limits, or BLOCK with the reason (for example when today's loss limit is reached). It is a size, not an order." },
+        ],
+      },
+      {
+        heading: "Public records",
+        blocks: [
+          {
+            ul: [
+              "Company filings (SEC): quarterly revenue, net income and diluted EPS as reported to SEC EDGAR, newest first, and the latest 8-K reports with what their items mean, linked to sec.gov. The last quarter of a year is often reported only inside the annual figures; when Trade Lab works it out as the year minus the three other quarters, it marks it with *.",
+              "House members' trade reports: the House Clerk's Periodic Transaction Reports for a year, searchable by name or state. “Read” opens a report and lists its transactions, with rows for the stock you loaded marked. Members report up to 45 days after a trade and give amounts as ranges; paper reports that were scanned cannot be read (open the original PDF). The Senate is not included.",
+            ],
+          },
+          { p: "Nythra's server fetches these records for you (the sources cannot be called from a browser), up to 60 an hour per browser, and keeps nothing about what you looked at." },
+        ],
+      },
+      {
+        heading: "Credits",
+        blocks: [
+          { p: "The setups, the stop-first replay and Time Machine follow ideas from the open-source day-trader-skill project (MIT licence) by Jakeschincariol on GitHub. Trade Lab's code is written for Nythra in TypeScript and runs in your browser." },
         ],
       },
     ],

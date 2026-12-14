@@ -38,6 +38,10 @@ const vars = {
   OPENROUTER_API_KEY: providerKey("OPENROUTER_API_KEY"),
   TAVILY_API_KEY: providerKey("TAVILY_API_KEY"),
   GOOGLE_API_KEY: providerKey("GOOGLE_API_KEY"),
+  // Trade Lab never calls the real Twelve Data, SEC or House Clerk in tests: the test site stands in for
+  // all three (e2e/support/test-site.mjs), with a made-up key.
+  TWELVE_DATA_API_KEY: "e2e-test-key",
+  TRADE_TEST_ORIGIN: "http://127.0.0.1:8790",
   ADMIN_EMAILS: "admin-e2e@example.test",
   // Test guardians for the 2-of-3 approvals (phase 12), and operators for the sign-in tests: only
   // admins and guardians can sign in (there are no visitor accounts).

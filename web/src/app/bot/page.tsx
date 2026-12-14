@@ -23,6 +23,10 @@ export default function BotPage() {
         <pre>{"User-agent: NythraBot\nDisallow: /"}</pre>
         <p>It is polite: at most one request per second to a site, one page per check, and only what a person asked for.</p>
         <p>It only reads. It does not log in, submit forms, guess hidden paths or test for vulnerabilities.</p>
+        <p>
+          For Trade Lab it also reads public records a person asks for: company filings from SEC EDGAR and members&apos; reports from the House
+          Clerk&apos;s disclosure files, within those services&apos; published rate limits.
+        </p>
       </div>
     </main>
   );

@@ -22,7 +22,7 @@ const CHAIN_TOP = 13;
 const CHAIN_BOTTOM = -24;
 
 /**
- * Glass cards for the seven workspaces, turning around an iridescent chain.
+ * Glass cards for the eight workspaces, turning around an iridescent chain.
  * Scrolling turns the carousel one card at a time and lifts it so the
  * front card stays centred.
  */

@@ -158,7 +158,7 @@ describe("overrides", () => {
 
 describe("public status", () => {
   it("derives each workspace's state from Pause, budget mode and keys", () => {
-    const all = { ai: true, search: true, google: true };
+    const all = { ai: true, search: true, google: true, marketData: true };
     expect(workspaceStates(false, "normal", all).every((item) => item.state === "operational")).toBe(true);
     const paused = workspaceStates(true, "normal", all);
     expect(paused.find((item) => item.id === "research")!.state).toBe("unavailable");
@@ -166,6 +166,10 @@ describe("public status", () => {
     expect(paused.find((item) => item.id === "studio")!.note).toMatch(/Slop Check works/);
     expect(workspaceStates(false, "low-power", all).find((item) => item.id === "research")!.state).toBe("degraded");
     expect(workspaceStates(false, "normal", { ...all, google: false }).find((item) => item.id === "visibility")!.state).toBe("degraded");
+    const noPrices = workspaceStates(false, "normal", { ...all, marketData: false }).find((item) => item.id === "trade")!;
+    expect(noPrices.state).toBe("degraded");
+    expect(noPrices.note).toMatch(/CSV files, your own data key and the public records work/);
+    expect(paused.find((item) => item.id === "trade")!.state).toBe("operational");
   });
 
   it("pairs Pause and Unpause into incidents and lists budget days that ran out", () => {

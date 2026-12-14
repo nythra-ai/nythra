@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { TASK_TEXT_LIMITS } from "@nythra/shared";
 import type { MeResponse, TaskResponse } from "@nythra/shared";
@@ -11,8 +11,10 @@ import styles from "../tasks/tasks.module.css";
 /** Ask a question; Nythra plans the research, and the plan opens for approval. */
 export function ResearchDesk({ embedded = false }: { embedded?: boolean } = {}) {
   const router = useRouter();
+  const params = useSearchParams();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [question, setQuestion] = useState("");
+  // Other workspaces can suggest a question (?q=, e.g. Trade Lab's "Research this company"); nothing runs until a plan is approved.
+  const [question, setQuestion] = useState(() => (params.get("q") ?? "").slice(0, TASK_TEXT_LIMITS.questionChars));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Embedded on its feature page, the plan, the progress and the report stay on that page.

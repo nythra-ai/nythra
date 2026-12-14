@@ -42,6 +42,8 @@ export type Secrets = {
   GUARDIAN_EMAILS?: string;
   /** Google API key for PageSpeed Insights and the Chrome UX Report (Visibility Check speed). */
   GOOGLE_API_KEY?: string;
+  /** Twelve Data key for Trade Lab's shared price data. The free Basic plan is internal use only. */
+  TWELVE_DATA_API_KEY?: string;
 };
 
 /** Plain variables, from `vars` in wrangler.jsonc, overridable in `.dev.vars`. */
@@ -58,6 +60,8 @@ export type Vars = {
   TEST_LIMITS?: string;
   /** Development only: comma-separated host:port pairs research may fetch although they are not public (test pages). */
   TEST_FETCH_HOSTS?: string;
+  /** Development only: origin of a test server that stands in for Twelve Data, SEC EDGAR and the House Clerk. */
+  TRADE_TEST_ORIGIN?: string;
 };
 
 export type Bindings = { DB: D1Database; ASSETS: Fetcher; TASKS: Workflow<TaskParams>; WATCH: Workflow<WatchParams> } & Vars & Secrets;
@@ -78,6 +82,9 @@ export type Config = {
   openRouterKey: string | null;
   tavilyKey: string | null;
   googleApiKey: string | null;
+  twelveDataKey: string | null;
+  /** Development only: where Trade Lab's providers are faked (tests). Null = the real providers. */
+  tradeTestOrigin: string | null;
   adminEmails: string[];
   guardianEmails: string[];
   limits: Limits;
@@ -130,6 +137,8 @@ export function readConfig(env: Vars & Secrets): Config {
     openRouterKey: clean(env.OPENROUTER_API_KEY),
     tavilyKey: clean(env.TAVILY_API_KEY),
     googleApiKey: clean(env.GOOGLE_API_KEY),
+    twelveDataKey: clean(env.TWELVE_DATA_API_KEY),
+    tradeTestOrigin: isDev ? clean(env.TRADE_TEST_ORIGIN) : null,
     adminEmails: (env.ADMIN_EMAILS ?? "")
       .split(",")
       .map((email) => email.trim().toLowerCase())

@@ -90,9 +90,9 @@ export default function Home() {
           <HeroActions />
         </section>
 
-        {/* Scene 3: the seven workspaces on glass cards turning around the chain. */}
+        {/* Scene 3: the eight workspaces on glass cards turning around the chain. */}
         <section id="features" className={styles.workspaces} aria-labelledby="workspaces-title">
-          <h2 id="workspaces-title" className="sr-only">Seven workspaces</h2>
+          <h2 id="workspaces-title" className="sr-only">Eight workspaces</h2>
           <ul className={`sr-only ${styles.workspaceList}`}>
             {WORKSPACES.map((ws) => (
               <li key={ws.name}>

@@ -37,7 +37,7 @@ export default function LimitationsPage() {
             <li>
               No sign-up. Each browser can use, every day: {QUOTAS.user.messagesPerDay} messages, {QUOTAS.user.researchPerDay} research runs,{" "}
               {QUOTAS.user.uploadsPerDay} files, {QUOTAS.user.shieldChecksPerDay} Shield checks, {QUOTAS.user.visibilityChecksPerDay} Visibility Checks,{" "}
-              {QUOTAS.user.designReviewsPerDay} Design Reviews and {QUOTAS.user.tasksPerDay} tasks; {QUOTAS.user.activeWatchers} watchers at a time and{" "}
+              {QUOTAS.user.designReviewsPerDay} Design Reviews, {QUOTAS.user.tasksPerDay} tasks and {QUOTAS.user.marketDataPerDay} Trade Lab price loads from Nythra&apos;s data; {QUOTAS.user.activeWatchers} watchers at a time and{" "}
               {QUOTAS.library.itemsPerBrowser} saved results.
             </li>
             <li>Each network has its own daily ceiling as well, so clearing cookies does not reset the allowance.</li>
@@ -68,6 +68,10 @@ export default function LimitationsPage() {
             <li>
               Design Review judges one screenshot: it can&apos;t see motion, interaction or other screen sizes. Slop Check renders a page without its scripts,
               so pages built by JavaScript look different there.
+            </li>
+            <li>
+              Trade Lab analyses US stocks and is not financial advice. It never places orders, has no live prices or price alerts, does not scan the whole
+              market, and tests long trades only. House trade reports can be up to 45 days late, and scanned paper reports can&apos;t be read.
             </li>
             <li>Visibility Check reads one page per check. Speed results come from Google PageSpeed Insights when that service is set up.</li>
             <li>Chat answers from what you give it and from the workspaces; it does not remember other conversations.</li>

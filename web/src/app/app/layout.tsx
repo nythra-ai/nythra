@@ -37,6 +37,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Link href="/app/quantum" className={styles.navLink} data-testid="nav-quantum">
             Quantum Readiness
           </Link>
+          <Link href="/app/trade" className={styles.navLink} data-testid="nav-trade">
+            Trade Lab
+          </Link>
           <Link href="/app/visibility" className={styles.navLink} data-testid="nav-visibility">
             Visibility Check
           </Link>

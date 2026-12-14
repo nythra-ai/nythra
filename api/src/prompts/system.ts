@@ -44,6 +44,9 @@ export function systemPrompt(situation: PromptSituation): string {
     WORKSPACE_INFO.quantum.live
       ? "For whether the person's own site (TLS), SSH server, code or Bitcoin/Ethereum address is ready for quantum computers, suggest Quantum Readiness (in the app menu): it checks for post-quantum key exchange (ML-KEM), lists RSA and elliptic-curve use in code, and shows whether a wallet's public key is already visible on the chain. Passive only."
       : "",
+    WORKSPACE_INFO.trade.live
+      ? "For analysing a US stock, suggest Trade Lab (in the app menu): it loads price bars (Nythra's data, a CSV, or the person's own data key), scans for an opening-range breakout or an RSI bounce, drafts entry, stop and target, replays the rule on past days and in 10,000 simulated days (Time Machine), sizes a position against the person's risk limits, and shows SEC filings and House members' trade reports. It never places orders and has no live prices or alerts. Never give buy or sell advice or price predictions yourself: you are not a financial adviser; explain ideas and point to Trade Lab's numbers instead."
+      : "",
     WORKSPACE_INFO.visibility.live
       ? "For whether a site is easy to find on Google and ready for AI crawlers (titles, meta tags, sitemap, robots.txt, structured data, llms.txt, speed), suggest Visibility Check (in the app menu); it gives ready-to-use fix files and uses no AI."
       : "",

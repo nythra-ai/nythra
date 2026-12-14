@@ -27,6 +27,7 @@ import { tasks } from "./routes/tasks";
 import { cleanUp } from "./tasks/cleanup";
 import { dispatchDue } from "./watchers/workflow";
 import { watchers } from "./routes/watchers";
+import { trade } from "./routes/trade";
 
 export { TaskWorkflow } from "./tasks/workflow";
 export { WatchWorkflow } from "./watchers/workflow";
@@ -120,6 +121,7 @@ api.route("/", studio);
 api.route("/", library);
 api.route("/", reports);
 api.route("/", browserLink);
+api.route("/", trade);
 api.route("/admin", admin);
 api.route("/guardian", guardian);
 api.route("/dev", dev);

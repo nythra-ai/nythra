@@ -16,6 +16,7 @@ export const QUOTA_LABELS: Record<QuotaKind, string> = {
   designReviews: "Design reviews",
   tasks: "Tasks",
   visibilityChecks: "Visibility checks",
+  marketData: "Price loads",
 };
 
 /** Per browser: everyone gets the same amounts (there are no visitor accounts). */
@@ -27,6 +28,7 @@ const BROWSER_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
   designReviews: (l) => l.user.designReviewsPerDay,
   tasks: (l) => l.user.tasksPerDay,
   visibilityChecks: (l) => l.user.visibilityChecksPerDay,
+  marketData: (l) => l.user.marketDataPerDay,
 };
 
 /** Per network, so clearing cookies or using many browsers does not multiply the allowance. */
@@ -38,6 +40,7 @@ const NETWORK_LIMIT: Record<QuotaKind, (limits: Limits) => number> = {
   designReviews: (l) => l.ip.designReviewsPerDay,
   tasks: (l) => l.ip.tasksPerDay,
   visibilityChecks: (l) => l.ip.visibilityChecksPerDay,
+  marketData: (l) => l.ip.marketDataPerDay,
 };
 
 /**

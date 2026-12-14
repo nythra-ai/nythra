@@ -114,14 +114,14 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
   // From a Visibility report (?kind=site-health&site=…) or a Dependency Check (packages handed over in this tab).
   const askedKind = params.get("kind");
   const [handoff] = useState(() => (askedKind === "dependencies" ? takeWatchHandoff() : null));
-  const [kind, setKind] = useState<WatcherKind>(initial?.kind ?? (askedKind === "site-health" || askedKind === "dependencies" ? askedKind : "page"));
+  const [kind, setKind] = useState<WatcherKind>(initial?.kind ?? (askedKind === "site-health" || askedKind === "dependencies" || askedKind === "news" ? askedKind : "page"));
   const [site, setSite] = useState<string>(params.get("site") ?? "");
   const [packages, setPackages] = useState<WatchedPackage[] | null>(handoff?.packages ?? null);
   const [source, setSource] = useState<string>(handoff?.source ?? "");
   const [fileNote, setFileNote] = useState<string | null>(null);
   const [urls, setUrls] = useState<string>(initial?.urls ?? "");
   const [selector, setSelector] = useState("");
-  const [topic, setTopic] = useState<string>(initial?.topic ?? "");
+  const [topic, setTopic] = useState<string>(initial?.topic ?? (askedKind === "news" ? (params.get("topic") ?? "").slice(0, 120) : ""));
   const [name, setName] = useState<string>(initial?.name ?? "");
   const [schedule, setSchedule] = useState<WatcherSchedule>(initial?.schedule ?? (askedKind === "site-health" || askedKind === "dependencies" ? "weekly" : "daily"));
   function applyPreset(id: WatcherPreset) {

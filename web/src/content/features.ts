@@ -225,6 +225,41 @@ export const FEATURES: FeatureCopy[] = [
     ],
     shots: [{ src: "/features/quantum-readiness.jpg", alt: "A Post-Quantum TLS Check report with a grade, the server's real replies as evidence, a fix and references", caption: "A real Post-Quantum TLS Check of github.com.", width: 1904, height: 1640 }],
   },
+  {
+    slug: "trade-lab",
+    headline: "Test a trading idea on the past before your money does",
+    intro:
+      "Trade Lab looks at US stocks the way a careful trader would before a trade: it scans price bars for two classic setups, writes the plan (entry, stop, target) before you are in, replays the same rule on every past day and on 10,000 simulated ones, and sizes the position so one bad trade stays small. Analysis only: it never places orders, and it is not financial advice.",
+    canDo: [
+      "Price data three ways: Nythra's own data (Twelve Data), a CSV you export from TradingView or a broker, or your own free Twelve Data key. Daily, 5-minute or 1-minute bars.",
+      "Opening-range breakout on 5-minute bars and an RSI bounce on daily bars, with the plan drawn from the latest day in the data.",
+      "The rule replayed on every past session: trades, winners, average result in R and the deepest drop.",
+      "Time Machine: 10,000 made-up days built from the stock's own 5-minute bars, the same seed every time, and a plain verdict such as \"close to a coin flip\".",
+      "Position size and a risk check against your limits per trade and per day: a number of shares and PASS or BLOCK with the reasons.",
+      "Official records: quarterly revenue, profit and EPS from SEC EDGAR with the latest 8-K reports, and House members' Periodic Transaction Reports read from the Clerk's files.",
+    ],
+    steps: [
+      "You load prices for a symbol, or open a CSV.",
+      "Trade Lab finds the setup in the latest day and draws the plan: where to enter, where the idea is wrong (the stop) and the target.",
+      "It replays the rule on the past, and Time Machine plays it on 10,000 simulated days, checking the stop before the target in every bar.",
+      "You set your capital and limits; it gives the size and PASS or BLOCK. What you do next is up to you: Nythra never trades.",
+    ],
+    privacy: [
+      "CSV files are read in your browser and never uploaded.",
+      "Your own data key is kept only in your browser, which asks Twelve Data directly; Nythra's server never sees the key or those prices.",
+      "Nythra's server fetches SEC and House Clerk records and Nythra's own price data for you, and keeps nothing about what you looked at.",
+    ],
+    limits: [
+      `Nythra's own price data: ${LIMITS.user.marketDataPerDay} loads a day per browser, not live (a series is reused for a few minutes). CSV files and your own key have no Nythra limit.`,
+      "No live prices, no price alerts, no scan of the whole market, and no orders to a broker.",
+      "Long trades only. Past results, real or simulated, do not promise future ones.",
+      "House reports only (not the Senate); members report up to 45 days after a trade, and paper reports that were scanned can't be read.",
+    ],
+    shots: [
+      { src: "/features/trade-lab.jpg", alt: "Trade Lab with AAPL 5-minute bars: the opening-range breakout settings, the latest session's chart and the plan if it breaks", caption: "Real AAPL 5-minute bars (65 sessions) loaded through Nythra, with the plan for the latest session.", width: 1440, height: 1310 },
+      { src: "/features/trade-lab-time-machine.jpg", alt: "The Time Machine result for that rule: 10,000 simulated days, outcomes, runs of 20 trades and the verdict", caption: "The Time Machine on the same data: 10,000 made-up days, and an honest “coin flip” verdict.", width: 1440, height: 861 },
+    ],
+  },
 ];
 
 export const featureBySlug = (slug: string) => FEATURES.find((feature) => feature.slug === slug);

@@ -53,6 +53,10 @@ export default function PrivacyPage() {
         <li>Screenshots you send to Design Review.</li>
         <li>Text you check for leaked secrets, workflows you check in the browser, and pages you run Slop Check on.</li>
         <li>Code you check in Quantum Readiness&apos;s Crypto Inventory (it is read in your browser), and wallet addresses you check.</li>
+        <li>
+          Trade Lab: price files you open (read in your browser), the symbols and records you look up, and your position sizes. Your own data
+          key, if you add one, is kept only in your browser.
+        </li>
       </ul>
 
       <h2>What is sent to an AI model, and to other services</h2>
@@ -84,6 +88,11 @@ export default function PrivacyPage() {
           Quantum Readiness&apos;s TLS and SSH checks open a few connections from Cloudflare to the host you give, and read only the
           server&apos;s first reply. They send no data of yours and log in to nothing; Cloudflare&apos;s public DNS is asked for the
           host&apos;s address.
+        </li>
+        <li>
+          Trade Lab: Nythra&apos;s server asks Twelve Data for the price bars of the symbol you load with Nythra&apos;s data (the symbol only),
+          and fetches public records from SEC EDGAR and the House Clerk&apos;s disclosure files. If you add your own Twelve Data key, your browser
+          asks Twelve Data directly with it and Nythra&apos;s server is not involved.
         </li>
       </ul>
       <p>
