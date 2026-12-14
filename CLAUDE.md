@@ -169,6 +169,21 @@ Ide dari claude-seo (MIT). Memakai mesin yang sama dengan Shield Site Check; bis
 ### 7. Quantum Readiness
 Cek kesiapan terhadap komputer kuantum, pasif, dengan standar NIST (ML-KEM, ML-DSA, SLH-DSA): Post-Quantum TLS, Post-Quantum SSH, Crypto Inventory (di browser), Wallet Exposure Check (Bitcoin/Ethereum, di browser), preset Watchers berita PQC. Detail teknis di bagian "Struktur & perintah". Ditolak (gimik): simulator qubit, "AI kuantum".
 
+### 8. Trade Lab (RENCANA, belum dibangun; keputusan user 15 Des 2026)
+Ruang kerja ke-8 sendiri. Ide dari repo `Jakeschincariol/day-trader-skill` (MIT; Python, tidak dijalankan), kode ditulis ulang sendiri dalam TypeScript, kredit di Docs. Nama "Trade Lab" (bukan "Trade Desk": merek The Trade Desk).
+- **Keputusan user:** analisis saja (TANPA order ke broker), saham AS, data = **CSV harga milik user + sumber resmi publik**. API harga gratis ditolak karena lisensinya (dicek 15 Des 2026): Twelve Data Basic "internal non-display usage" (tampil ke publik wajib paket bisnis), Massive/Polygon individu "personal, non-commercial", Alpha Vantage gratis 25 request/hari; Yahoo v8 tidak resmi.
+- **CSV harga** (ekspor TradingView/broker, bar 5 menit atau harian, beberapa simbol), diparse di browser seperti File Lab (tidak diunggah), kolom dikenali otomatis + pesan jujur kalau format tidak dikenal.
+- **Alat di browser, tanpa AI, $0, tanpa kuota:**
+  - Scanner: opening-range breakout (data 5 menit), pantulan RSI oversold (data harian).
+  - Trade plan: entri, stop (tengah/bawah kisaran pembuka), target kelipatan R, ditentukan sebelum masuk.
+  - **Time Machine** (Web Worker): bootstrap Monte Carlo 10.000 replay dari bar saham itu sendiri (per slot 5 menit, ±2 slot, stop dicek dulu sebelum target, seed tetap sehingga bisa diulang), wajib ≥ 20 sesi penuh, + replay historis aturan yang sama; kesimpulan jujur (mis. "close to a coin flip").
+  - Ukuran posisi + cek risiko: modal, rugi maks per trade, rugi maks harian → jumlah saham + PASS/BLOCK beserta alasan. Tidak ada order.
+- **Data resmi lewat server** (tidak ada CORS): SEC EDGAR (companyfacts: pendapatan, laba, EPS per kuartal; daftar 8-K terbaru) dengan User-Agent berkontak sesuai aturan SEC (≤ 10 req/dtk), Worker hanya meneruskan/stream dan browser yang mem-parse (batas CPU 10 ms); House Clerk PTR (daftar laporan per anggota; PDF dibaca di browser dengan pdfjs sebisanya, gagal = dikatakan jujur; catatan keterlambatan lapor sampai 45 hari). Tambah ke daftar layanan pihak ketiga di Privacy.
+- **Sambungan:** "Research this company" (Research Desk, lewat konteks) dan "Watch news on <TICKER>" (Watchers, preset formulir).
+- **Limitations (jujur):** tanpa harga live, tanpa alarm harga, tanpa scanner seluruh pasar, tanpa order broker. Peringatan **"Not financial advice"** jelas di app, halaman fitur, Docs, dan laporan.
+- **Ikut berubah:** `WORKSPACES`/`WORKSPACE_IDS` (id `trade`), kartu ke-8 di carousel (`CARD_STEP` ≈ 3/7 supaya kartu terakhir tetap di p 6.0; pola kartu baru di `WorkspaceCard`; menu HP 4×2 pas 8), judul hero + slogan + `<title>` + footer jadi **"Eight workspaces. One agent. Real work."** dan OG image dibuat ulang, halaman `/app/trade` + nav, `/features/trade-lab` (+ screenshot), `/docs/trade-lab`, `/status`, prompt chat, Privacy, Limitations, sitemap/llms.txt.
+- **Tes:** unit (parser CSV, indikator, scanner, Time Machine dengan seed, sizing), e2e dengan CSV contoh buatan di `e2e/fixtures/` + tiruan SEC/House Clerk di test-site (bukan server asli).
+
 ## Fitur pendukung
 - Chat sebagai "pintu perintah" di semua ruang (streaming, Stop, Copy, Regenerate) + tombol "Ask Nythra how to fix this".
 - **The Plan**: kartu rencana untuk tugas besar, jalan setelah user setuju.
