@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy"
-      updated="12 December 2026"
+      updated="14 December 2026"
       intro="Nythra has no sign-up and never asks for your name or email. This page says plainly what it keeps, why, for how long, and which other services are involved."
     >
       <h2>Your browser is the only identity</h2>
@@ -45,6 +45,7 @@ export default function PrivacyPage() {
         <li>Files you open in File Lab: they are read in your browser and never uploaded.</li>
         <li>Screenshots you send to Design Review.</li>
         <li>Text you check for leaked secrets, workflows you check in the browser, and pages you run Slop Check on.</li>
+        <li>Code you check in Quantum Readiness&apos;s Crypto Inventory (it is read in your browser), and wallet addresses you check.</li>
       </ul>
 
       <h2>What is sent to an AI model, and to other services</h2>
@@ -62,6 +63,16 @@ export default function PrivacyPage() {
         <li>Tavily runs web searches for Research Desk and news watchers (the search words only).</li>
         <li>Google PageSpeed Insights measures speed in Visibility Check, when that is switched on (the page address only).</li>
         <li>Shield&apos;s dependency and CI/CD checks ask OSV.dev, the npm registry and GitHub directly from your browser.</li>
+        <li>
+          Quantum Readiness&apos;s wallet check asks mempool.space (or blockstream.info if it does not answer) for a Bitcoin address, and a
+          public Ethereum node (ethereum-rpc.publicnode.com) for an Ethereum address, directly from your browser. Only the public address is
+          sent; Nythra&apos;s server never sees it.
+        </li>
+        <li>
+          Quantum Readiness&apos;s TLS and SSH checks open a few connections from Cloudflare to the host you give, and read only the
+          server&apos;s first reply. They send no data of yours and log in to nothing; Cloudflare&apos;s public DNS is asked for the
+          host&apos;s address.
+        </li>
       </ul>
       <p>
         When Nythra reads a web page for you, it does so as <Link href="/bot">NythraBot</Link>, which says who it is and follows robots.txt.
