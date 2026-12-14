@@ -56,6 +56,7 @@ export function workspaceStates(paused: boolean, mode: Mode, keys: Keys): Worksp
         if (paused) return { state: "degraded", note: "Checks are put off while Nythra is paused." };
         return { state: aiNote ? "degraded" : "operational", note: aiNote };
       case "shield":
+      case "quantum":
         return { state: "operational", note: null };
       case "visibility":
         return keys.google ? { state: "operational", note: null } : { state: "degraded", note: "Speed (PageSpeed Insights) is not available on this server yet; the other checks work." };

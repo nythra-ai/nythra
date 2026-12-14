@@ -548,3 +548,28 @@
     gap: 2px;
   }
 }
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.presetButton {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(237, 232, 245, 0.28);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink, #ede8f5);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.presetButton:hover,
+.presetButton:focus-visible {
+  border-color: rgba(237, 232, 245, 0.6);
+  outline: none;
+}

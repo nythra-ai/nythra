@@ -88,9 +88,23 @@ function findings(report: Record<string, unknown>): string {
   return html;
 }
 
+const CHECK_NAMES: Record<string, string> = {
+  site: "Site Check",
+  dependencies: "Dependency Check",
+  secrets: "Secret Leak Check",
+  cicd: "CI/CD Check",
+  injection: "Prompt Injection Scan",
+  visibility: "Visibility Check",
+  "quantum-tls": "Post-Quantum TLS Check",
+  "quantum-ssh": "Post-Quantum SSH Check",
+  "quantum-code": "Crypto Inventory",
+  "quantum-wallet": "Wallet Exposure Check",
+};
+
 function shield(content: unknown): string {
   const report = obj(content);
-  return `<p class="grade">Grade <strong>${esc(str(report.grade, 2))}</strong> · score ${esc(num(report.score) ?? "")}/100</p><p class="muted">${esc(str(report.kind, 40))} check of ${esc(str(report.target, 500))}, ${esc(str(report.checkedAt, 40))}</p>${findings(report)}`;
+  const kind = str(report.kind, 40);
+  return `<p class="grade">Grade <strong>${esc(str(report.grade, 2))}</strong> · score ${esc(num(report.score) ?? "")}/100</p><p class="muted">${esc(CHECK_NAMES[kind] ?? kind)} of ${esc(str(report.target, 500))}, ${esc(str(report.checkedAt, 40))}</p>${findings(report)}`;
 }
 
 function visibility(content: unknown): string {

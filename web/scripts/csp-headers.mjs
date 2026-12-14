@@ -8,7 +8,16 @@ import path from "node:path";
 
 const OUT = path.resolve(import.meta.dirname, "../out");
 
-const BROWSER_APIS = ["https://api.osv.dev", "https://registry.npmjs.org", "https://api.npmjs.org", "https://api.github.com"];
+// Shield looks these up from the browser: OSV/npm/GitHub (dependencies, CI/CD) and public chain data (Wallet Exposure Check).
+const BROWSER_APIS = [
+  "https://api.osv.dev",
+  "https://registry.npmjs.org",
+  "https://api.npmjs.org",
+  "https://api.github.com",
+  "https://mempool.space",
+  "https://blockstream.info",
+  "https://ethereum-rpc.publicnode.com",
+];
 const TURNSTILE = "https://challenges.cloudflare.com";
 
 /** Extra sources a page needs beyond the strict base policy. */

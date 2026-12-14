@@ -139,7 +139,7 @@ export const FEATURES: FeatureCopy[] = [
       "Dependency lists go from your browser straight to OSV.dev and npm.",
     ],
     limits: [
-      `${LIMITS.user.shieldChecksPerDay} checks a day that run on the server (site, page, dependencies). Checks in the browser are unlimited.`,
+      `${LIMITS.user.shieldChecksPerDay} checks a day that run on the server (site, page, dependencies; the post-quantum TLS and SSH checks share them). Checks in the browser are unlimited.`,
       "Passive only: no active tests, port scans or guessing of hidden paths.",
     ],
     shots: [{ src: "/features/shield.jpg", alt: "A Shield Site Check report with a grade, findings, evidence and references", caption: "A real Site Check of example.com.", width: 1904, height: 1640 }],
@@ -190,6 +190,36 @@ export const FEATURES: FeatureCopy[] = [
     privacy: ["One visit per check, at most one request per second to a site."],
     limits: [`${LIMITS.user.visibilityChecksPerDay} checks a day.`, "One page per check."],
     shots: [{ src: "/features/visibility-check.jpg", alt: "A Visibility Check report with a grade and findings", caption: "A real Visibility Check of example.com.", width: 1904, height: 1640 }],
+  },
+  {
+    slug: "quantum-readiness",
+    headline: "Ready for computers that can break today's keys",
+    intro:
+      "A large quantum computer could break RSA and elliptic-curve cryptography. Traffic recorded today could be decrypted then, so the key exchange matters now; signatures matter once such a computer exists. Quantum Readiness shows where what you run stands against the NIST post-quantum standards (ML-KEM, ML-DSA and SLH-DSA), passively and with the evidence.",
+    canDo: [
+      "Site (TLS): whether your server offers the hybrid key exchange X25519MLKEM768 that current browsers use, and whether it prefers it.",
+      "SSH server: whether it offers mlkem768x25519-sha256 (or sntrup761), read from the list it sends before any login.",
+      "Code: a Crypto Inventory of RSA, elliptic-curve and Diffie-Hellman use in code, config files, keys and npm dependencies, and the post-quantum algorithms already in place.",
+      "Wallet: whether a Bitcoin or Ethereum address has already revealed its public key on the chain, where a quantum computer would strike first.",
+      "Ready-made watchers for post-quantum news and NIST's post-quantum updates.",
+    ],
+    steps: [
+      "You choose a check and give it a host, some code or an address.",
+      "TLS and SSH: a few connections that stop at the server's first reply; the evidence is what the server really chose.",
+      "Every finding gets a severity, the evidence, the impact, a fix and references to the NIST standards and the release notes behind the fix.",
+      "The grade comes from the same fixed formula as Shield. Download it as PDF, ask Nythra how to fix it, or save and share it.",
+    ],
+    privacy: [
+      "The Crypto Inventory runs in your browser; the code is not sent anywhere.",
+      "Wallet addresses go from your browser straight to mempool.space or a public Ethereum node; Nythra's server never sees them.",
+      "TLS and SSH checks send no data and log in to nothing.",
+    ],
+    limits: [
+      `The TLS and SSH checks share Shield's ${LIMITS.user.shieldChecksPerDay} server checks a day. Code and wallet checks are unlimited.`,
+      "Sites and servers whose addresses belong to Cloudflare can't be tested for TLS or SSH directly: Cloudflare doesn't let the checker connect to its own addresses. The check says so instead of guessing.",
+      "Certificates and signatures are not graded: no post-quantum signatures are in common use yet.",
+    ],
+    shots: [{ src: "/features/quantum-readiness.jpg", alt: "A Post-Quantum TLS Check report with a grade, the server's real replies as evidence, a fix and references", caption: "A real Post-Quantum TLS Check of github.com.", width: 1904, height: 1640 }],
   },
 ];
 

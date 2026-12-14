@@ -5,13 +5,14 @@ import { CardLinks } from "@/components/CardLinks";
 import { BackToTop } from "@/components/BackToTop";
 import { NythraMark } from "@/components/NythraMark";
 import { FooterBlend } from "@/components/FooterBlend";
+import { HeroActions } from "@/components/HeroActions";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import {
   CLOSING_LINE,
   CLOSING_TITLE,
   HERO_BODY,
-  HERO_TITLE,
+  HERO_HEADLINE,
   LAB_LINE,
   LIMITS,
   PRIVACY_POINTS,
@@ -78,19 +79,20 @@ export default function Home() {
         <section className={styles.burst} aria-hidden="true" />
         <section className={styles.hero}>
           <h1 className={`sr-only ${styles.heroTitle}`}>
-            <span className={styles.heroBrand}>Nythra, </span>
-            {HERO_TITLE.join(" ").toLowerCase()}
+            <span className={styles.heroBrand}>Nythra: </span>
+            {HERO_HEADLINE}
           </h1>
           {HERO_BODY.map((line) => (
             <p key={line} className={`sr-only ${styles.heroLine}`}>
               {line}
             </p>
           ))}
+          <HeroActions />
         </section>
 
-        {/* Scene 3: the six workspaces on glass cards turning around the chain. */}
+        {/* Scene 3: the seven workspaces on glass cards turning around the chain. */}
         <section id="features" className={styles.workspaces} aria-labelledby="workspaces-title">
-          <h2 id="workspaces-title" className="sr-only">Six workspaces</h2>
+          <h2 id="workspaces-title" className="sr-only">Seven workspaces</h2>
           <ul className={`sr-only ${styles.workspaceList}`}>
             {WORKSPACES.map((ws) => (
               <li key={ws.name}>

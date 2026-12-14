@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { FileLab } from "@/app/app/files/FileLab";
+import { Quantum } from "@/app/app/quantum/Quantum";
 import { ResearchDesk } from "@/app/app/research/ResearchDesk";
 import { Shield } from "@/app/app/shield/Shield";
 import { Studio } from "@/app/app/studio/Studio";
@@ -24,6 +25,8 @@ export function FeatureTool({ slug }: { slug: string }) {
         return <Studio embedded />;
       case "visibility-check":
         return <Visibility embedded />;
+      case "quantum-readiness":
+        return <Quantum embedded />;
       default:
         return null;
     }

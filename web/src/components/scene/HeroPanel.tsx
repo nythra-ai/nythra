@@ -15,6 +15,7 @@ import {
   viewSizeAt,
   type HeroLayout,
 } from "./stage";
+import { heroAnchors } from "./anchors";
 
 const uvVertex = /* glsl */ `
   varying vec2 vUv;
@@ -73,7 +74,7 @@ const textFragment = /* glsl */ `
     vec4 ghost = texture2D(uMap, uv + vec2((1.0 - v) * 0.02, 0.0));
     vec3 col = base.rgb * base.a + ghost.rgb * ghost.a * (1.0 - v) * 0.5;
     float flicker = mix(0.55 + 0.45 * hash(row * 3.1 + frame), 1.0, v);
-    gl_FragColor = vec4(col * flicker * 0.68, 1.0);
+    gl_FragColor = vec4(col * flicker * 0.8, 1.0);
   }
 `;
 
@@ -117,13 +118,14 @@ function drawHero(canvas: HTMLCanvasElement, layout: HeroLayout, cssHeight: numb
   HERO_TITLE.forEach((line, i) => {
     ctx.fillText(line, px(layout.title.x), py(layout.title.y) + i * size * 0.98);
   });
+  const titleBottom = py(layout.title.y) + (HERO_TITLE.length - 1) * size * 0.98 + size * 0.82;
 
   // Body copy: never smaller than 13 CSS pixels.
   const minSize = 13 * (H / cssHeight);
   const bodySize = Math.max(minSize, layout.body.size * H);
   ctx.font = `400 ${bodySize}px ${mono.style.fontFamily}`;
   ctx.fillStyle = "#b7afc8";
-  let y = py(layout.body.y);
+  let y = layout.body.y === null ? titleBottom + size * 0.55 : py(layout.body.y);
   for (const paragraph of HERO_BODY) {
     for (const line of wrapLines(ctx, paragraph, layout.body.maxWidth * W)) {
       ctx.fillText(line, px(layout.body.x), y);
@@ -131,6 +133,9 @@ function drawHero(canvas: HTMLCanvasElement, layout: HeroLayout, cssHeight: numb
     }
     y += bodySize * 0.9;
   }
+  // The HTML buttons sit right under the copy.
+  heroAnchors.bodyBottom = (y - bodySize * 0.9) / H;
+  heroAnchors.left = layout.body.x + 0.5;
 }
 
 export function HeroPanel() {

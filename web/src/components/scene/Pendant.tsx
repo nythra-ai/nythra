@@ -17,6 +17,7 @@ import {
   phases,
   scrollProgress,
   viewSizeAt,
+  smooth,
 } from "./stage";
 
 const DROP_BOTTOM = DROP_Y - 0.36;
@@ -52,6 +53,8 @@ function createLoopCurve(): THREE.CatmullRomCurve3 {
 
 export function Pendant({ reducedMotion }: { reducedMotion: boolean }) {
   const dropRef = useRef<THREE.Group>(null);
+  /** The drop's turn around its vertical axis, kept apart so the hero can bring it to rest. */
+  const spin = useRef(0);
   const glassRef = useRef<THREE.Mesh>(null);
   const loopRef = useRef<THREE.Group>(null);
 
@@ -94,7 +97,16 @@ export function Pendant({ reducedMotion }: { reducedMotion: boolean }) {
         dropRef.current.scale.setScalar(lerp(DROP_SCALE, heroScale, ph.hero));
       }
       // Slow spin on the vertical axis, as in the reference pendant; faster while it bursts.
-      if (!reducedMotion) dropRef.current.rotation.y += delta * (0.6 + ph.flash * 2.4);
+      // In the hero it winds down and comes to rest facing the reader (seen edge-on it reads as a
+      // sliver, not as the Nythra drop), with a slight sway; it picks the spin up again as the hero leaves.
+      const settle = ph.home > 0 ? 0 : smooth(0.35, 1, ph.hero) * (1 - smooth(0, 0.35, ph.exit));
+      if (!reducedMotion) {
+        spin.current += delta * (0.6 + ph.flash * 2.4) * (1 - settle);
+        const front = Math.round(spin.current / (Math.PI * 2)) * Math.PI * 2;
+        spin.current += (front - spin.current) * (1 - Math.exp(-delta * 3)) * settle;
+      }
+      const sway = reducedMotion ? 0 : Math.sin(t * 0.5) * 0.22 * settle;
+      dropRef.current.rotation.y = spin.current + sway;
     }
 
     const back = ph.home > 0.001;

@@ -11,6 +11,7 @@ import { consumeQuota, quotaChecks, refundQuota, QUOTA_LABELS } from "../lib/quo
 import { nextUtcMidnight, utcDay } from "../lib/time";
 import { readPage } from "../research/fetch-page";
 import { siteCheck } from "../sitecheck/check";
+import { quantumSshCheck, quantumTlsCheck } from "../quantum/check";
 import { prefsOf } from "../tasks/store";
 import { ownerKey } from "../lib/owner";
 
@@ -73,6 +74,30 @@ shield.post("/shield/scan-page", async (c) => {
   const report = injectionReport(page.finalUrl, { text: page.text, findings: page.findings }, "No hidden or visible instructions for AI were found on this page.");
   return c.json<{ report: ShieldReport; seal: Seal }>({ report, seal: await sealResult(c.var.config.sessionSecret!, "shield-report", report) });
 });
+
+/**
+ * Quantum Readiness: which key exchange a server's TLS or SSH offers. A few connections that stop
+ * at the server's first reply (see api/src/quantum/).
+ */
+for (const [path, run] of [
+  ["/shield/quantum-tls", quantumTlsCheck],
+  ["/shield/quantum-ssh", quantumSshCheck],
+] as const) {
+  shield.post(path, async (c) => {
+    const body = await readJson(c);
+    const host = typeof body?.host === "string" ? body.host.trim() : "";
+    if (!host || host.length > 300) return fail(c, 400, "Give the host to check, like example.com.");
+    const taken = await takeCheck(c);
+    if ("error" in taken) return taken.error;
+    const permissions = (await prefsOf(c.env.DB, ownerKey(c))).permissions;
+    const report = await run(host, { testHosts: testHosts(c), permissions, db: c.env.DB });
+    if ("error" in report) {
+      await refundQuota(c.env.DB, "shieldChecks", taken.checks, utcDay());
+      return fail(c, 422, report.error);
+    }
+    return c.json<{ report: ShieldReport; seal: Seal }>({ report, seal: await sealResult(c.var.config.sessionSecret!, "shield-report", report) });
+  });
+}
 
 /** A check that runs in the browser (dependencies) takes one of today's checks; nothing about it is sent. */
 shield.post("/shield/start", async (c) => {

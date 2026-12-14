@@ -11,8 +11,20 @@
 //   :8791/headers/bad       missing and wrong headers, version disclosure, a loose cookie, no security.txt
 //
 // Studio's Slop Check: /studio/sloppy, /studio/clean and /studio/poor serve e2e/fixtures/studio/*.html.
-import { readFileSync } from "node:fs";
+//
+// Shield's Quantum Readiness (real OpenSSL TLS servers from Node, self-signed, made at start):
+//   :8792  TLS that offers and prefers X25519MLKEM768
+//   :8793  TLS with classic groups only (X25519, P-256)
+//   :8794  TLS that supports X25519MLKEM768 but prefers X25519
+//   :8795  SSH that lists mlkem768x25519-sha256 first
+//   :8796  SSH with classic key exchange only (an old OpenSSH)
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createServer as createTcpServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer as createTlsServer } from "node:tls";
 
 const pages = new Map();
 const hits = new Map();
@@ -92,3 +104,68 @@ createServer((request, response) => {
   }
   send(404, "Not found", "text/plain");
 }).listen(port, "127.0.0.1", () => console.log(`test site on http://127.0.0.1:${port}`));
+
+// Quantum Readiness: TLS servers. The test certificate is made here so no key is kept in the repository.
+try {
+  const dir = mkdtempSync(join(tmpdir(), "nythra-tls-"));
+  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-subj", "/CN=localhost", "-days", "2", "-keyout", join(dir, "key.pem"), "-out", join(dir, "cert.pem")], { stdio: "ignore" });
+  const credentials = { key: readFileSync(join(dir, "key.pem")), cert: readFileSync(join(dir, "cert.pem")) };
+  for (const [tlsPort, ecdhCurve] of [
+    [port + 2, "X25519MLKEM768:X25519"],
+    [port + 3, "X25519:prime256v1"],
+    [port + 4, "X25519:X25519MLKEM768"],
+  ]) {
+    const server = createTlsServer({ ...credentials, ecdhCurve }, (socket) => socket.end());
+    server.on("tlsClientError", () => undefined);
+    server.listen(tlsPort, "127.0.0.1");
+  }
+} catch (problem) {
+  console.warn(`Quantum TLS test servers not started (needs the openssl command and OpenSSL 3.5 in Node): ${problem.message}`);
+}
+
+// Quantum Readiness: SSH servers that answer the version exchange and send their KEXINIT, nothing more.
+function kexinit(kex) {
+  const list = (items) => {
+    const text = Buffer.from(items.join(","));
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(text.length);
+    return Buffer.concat([length, text]);
+  };
+  const payload = Buffer.concat([
+    Buffer.from([20]),
+    Buffer.alloc(16, 7),
+    list(kex),
+    list(["ssh-ed25519", "rsa-sha2-512"]),
+    list(["chacha20-poly1305@openssh.com"]),
+    list(["chacha20-poly1305@openssh.com"]),
+    list(["hmac-sha2-256"]),
+    list(["hmac-sha2-256"]),
+    list(["none"]),
+    list(["none"]),
+    list([]),
+    list([]),
+    Buffer.from([0, 0, 0, 0, 0]),
+  ]);
+  const padding = 8 - ((payload.length + 5) % 8) + 4;
+  const header = Buffer.alloc(5);
+  header.writeUInt32BE(payload.length + padding + 1);
+  header[4] = padding;
+  return Buffer.concat([header, payload, Buffer.alloc(padding)]);
+}
+for (const [sshPort, banner, kex] of [
+  [port + 5, "SSH-2.0-OpenSSH_10.0", ["mlkem768x25519-sha256", "sntrup761x25519-sha512", "curve25519-sha256", "ext-info-s", "kex-strict-s-v00@openssh.com"]],
+  [port + 6, "SSH-2.0-OpenSSH_8.2p1 Ubuntu-4ubuntu0.5", ["curve25519-sha256", "ecdh-sha2-nistp256", "diffie-hellman-group14-sha256", "ext-info-s"]],
+]) {
+  createTcpServer((socket) => {
+    socket.on("error", () => undefined);
+    socket.write(`${banner}\r\n`);
+    let sent = false;
+    socket.on("data", (chunk) => {
+      if (!sent && chunk.toString("latin1").includes("SSH-2.0-")) {
+        sent = true;
+        socket.write(kexinit(kex));
+        setTimeout(() => socket.end(), 2000);
+      }
+    });
+  }).listen(sshPort, "127.0.0.1");
+}

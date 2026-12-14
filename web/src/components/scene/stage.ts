@@ -117,7 +117,7 @@ export function phases(p: number): Phases {
 
 /** Scroll progress at which the first card faces the camera, and the scroll per card. */
 export const CAROUSEL_START = 3.0;
-export const CARD_STEP = 0.6;
+export const CARD_STEP = 0.5;
 
 /**
  * Which card faces the camera, as a float from 0 to the last index.
@@ -210,6 +210,14 @@ export const WORKSPACES: Workspace[] = [
     palette: [[0.02, 0.01, 0.07], [0.22, 0.16, 0.5], [0.08, 0.36, 0.45]],
     pattern: 5,
   },
+  {
+    name: "Quantum Readiness",
+    slug: "quantum-readiness",
+    appPath: "/app/quantum",
+    line: "Post-quantum checks for your site's TLS, your SSH server, your code and your wallets.",
+    palette: [[0.008, 0.016, 0.035], [0.1, 0.26, 0.42], [0.62, 0.64, 0.7]],
+    pattern: 6,
+  },
 ];
 
 /* ---------- Camera and view geometry ---------- */
@@ -237,8 +245,8 @@ export type HeroLayout = {
   portrait: boolean;
   /** Top-left corner of the title block; size is the font size as a fraction of frame height. */
   title: { x: number; y: number; size: number; maxWidth: number };
-  /** Top-left corner of the body copy. */
-  body: { x: number; y: number; size: number; maxWidth: number };
+  /** Top-left corner of the body copy; `y: null` puts it right under the title. */
+  body: { x: number; y: number | null; size: number; maxWidth: number };
   /** Centre of the glass drop and its height, as fractions of the frame. */
   drop: { x: number; y: number; height: number };
 };
@@ -247,24 +255,28 @@ export function heroLayout(aspect: number): HeroLayout {
   if (aspect < 1.05) {
     return {
       portrait: true,
-      title: { x: -0.42, y: 0.34, size: 0.15 * aspect, maxWidth: 0.84 },
-      body: { x: -0.42, y: -0.2, size: 0.036 * aspect, maxWidth: 0.84 },
-      drop: { x: 0.2, y: 0.06, height: 0.27 },
+      // Title under the header, the drop beside its last line, then the copy and the buttons.
+      title: { x: -0.42, y: 0.35, size: 0.15 * aspect, maxWidth: 0.84 },
+      body: { x: -0.42, y: -0.1, size: 0.036 * aspect, maxWidth: 0.84 },
+      drop: { x: 0.2, y: 0.09, height: 0.24 },
     };
   }
   return {
     portrait: false,
-    // Title tucked into the upper left so it clears the drop.
-    title: { x: -0.44, y: 0.38, size: 0.1, maxWidth: 0.36 },
-    body: { x: 0.14, y: 0.06, size: 0.0185, maxWidth: 0.3 },
-    drop: { x: -0.01, y: -0.01, height: 0.44 },
+    // Two balanced halves: the words on the left (title, copy, then the buttons in HTML), the drop
+    // centred in the right half, both centred on the same line.
+    title: { x: -0.38, y: 0.21, size: 0.1, maxWidth: 0.48 },
+    body: { x: -0.38, y: null, size: 0.0185, maxWidth: 0.32 },
+    drop: { x: 0.25, y: 0.0, height: 0.46 },
   };
 }
 
-export const HERO_TITLE = ["THE AGENT", "THAT DOES", "THE WORK"];
+/** The headline as a sentence (HTML, metadata) and as the lines drawn in 3D (decided 13 Dec 2026). */
+export const HERO_HEADLINE = "Seven workspaces. One agent. Real work.";
+export const HERO_TITLE = ["SEVEN WORKSPACES.", "ONE AGENT.", "REAL WORK."];
 
 export const HERO_BODY = [
-  "Research with sources. Files read in your browser. Watchers on the pages you care about. Checks on what you build.",
+  "Research with sources. Files read in your browser. Watchers on the pages you care about. Checks on what you build. Post-quantum checks for your keys.",
   "You approve the plan; Nythra follows through.",
 ];
 
@@ -287,7 +299,7 @@ export const PRIVACY_POINTS = [
 
 /** Scene 6 (closing): back at the pendant, an honest status instead of a sign-up form. */
 export const CLOSING_TITLE = "Nythra is still being built";
-export const CLOSING_LINE = "The six workspaces are open and free to use, within a daily limit. More is on the way.";
+export const CLOSING_LINE = "The seven workspaces are open and free to use, within a daily limit. More is on the way.";
 
 /** Honest limits; shown quietly in the closing scene, near early access. */
 export const LIMITS = [

@@ -3,7 +3,7 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { display, mono, sans } from "./fonts";
 import "./globals.css";
 
-const TITLE = "Nythra — an agent that does the work";
+const TITLE = "Nythra — seven workspaces, one agent, real work";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

@@ -7,7 +7,9 @@ test("the plain layout shows every section as text", async ({ page }) => {
   await expect(page.locator("html")).not.toHaveAttribute("data-scene", "on");
 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  for (const name of ["Research Desk", "File Lab", "Watchers", "Shield", "Studio", "Visibility Check"]) {
+  // The hero's buttons are plain links under its text.
+  await expect(page.getByTestId("hero-actions").getByRole("link", { name: "Start talking" })).toBeVisible();
+  for (const name of ["Research Desk", "File Lab", "Watchers", "Shield", "Studio", "Visibility Check", "Quantum Readiness"]) {
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   }
   await expect(page.getByRole("heading", { name: "From a question to finished work" })).toBeVisible();

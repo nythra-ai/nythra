@@ -45,7 +45,8 @@ const vars = {
   // Small numbers so tests cannot spend much: 15 cents a day (one research report fits), 4 messages per person.
   TEST_LIMITS: JSON.stringify({ aiBudgetUsdPerDay: 0.15, user: { messagesPerDay: 4 } }),
   // Research tests read the Worker's own test pages (/api/dev/fixtures/…), which are not public.
-  TEST_FETCH_HOSTS: `${origin.replace(/^http:\/\//, "")},127.0.0.1:8790,127.0.0.1:8791`,
+  // 8792–8796: the Quantum Readiness TLS and SSH test servers (e2e/support/test-site.mjs).
+  TEST_FETCH_HOSTS: `${origin.replace(/^http:\/\//, "")},127.0.0.1:8790,127.0.0.1:8791,127.0.0.1:8792,127.0.0.1:8793,127.0.0.1:8794,127.0.0.1:8795,127.0.0.1:8796`,
 };
 
 mkdirSync("../web/out", { recursive: true });

@@ -69,7 +69,7 @@ export function SiteFooter({ variant = "page" }: { variant?: "landing" | "page" 
           <NythraMark id={`footer-mark-${variant}`} className={styles.mark} />
           Nythra
         </span>
-        <span className={styles.note}>The agent that does the work. No sign-up, free within a daily limit.</span>
+        <span className={styles.note}>Seven workspaces. One agent. Real work. No sign-up, free within a daily limit.</span>
       </div>
     </footer>
   );

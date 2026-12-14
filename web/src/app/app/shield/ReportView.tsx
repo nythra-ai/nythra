@@ -16,6 +16,10 @@ const KIND_TITLE: Record<ShieldReport["kind"], string> = {
   cicd: "CI/CD Check",
   injection: "Prompt Injection Scan",
   visibility: "Visibility Check",
+  "quantum-tls": "Post-Quantum TLS Check",
+  "quantum-ssh": "Post-Quantum SSH Check",
+  "quantum-code": "Crypto Inventory",
+  "quantum-wallet": "Wallet Exposure Check",
 };
 
 /** A Shield report: grade, findings with evidence, fix and references, what passed, PDF, and help in chat. */
@@ -25,7 +29,7 @@ export function ReportView({ report, seal, saveable = true }: { report: ShieldRe
   function ask(finding: Finding) {
     openChatWithContext(
       {
-        workspace: "shield",
+        workspace: report.kind.startsWith("quantum-") ? "quantum" : "shield",
         context: {
           title: `${KIND_TITLE[report.kind]}: ${finding.title}`,
           items: [

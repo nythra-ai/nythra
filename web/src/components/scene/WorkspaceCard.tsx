@@ -78,6 +78,14 @@ export const imageFragment = /* glsl */ `
       float h = 0.25 + 0.6 * hash(vec2(col, 7.0));
       return step(uv.y, h) * line(fract(uv.x * 18.0) - 0.5, 0.32) * step(0.1, uv.y);
     }
+    if (kind == 6) {
+      // Quantum Readiness: interference fringes from two sources, drifting slowly.
+      vec2 s = uv * vec2(1.6, 1.0);
+      float d1 = distance(s, vec2(0.55, 0.5));
+      float d2 = distance(s, vec2(1.05, 0.5));
+      float w = sin(d1 * 46.0 - t * 1.2) + sin(d2 * 46.0 - t * 1.2);
+      return line(w * 0.5, 0.16) * smoothstep(1.15, 0.15, (d1 + d2) * 0.5);
+    }
     // Studio: no pattern, just colour.
     return 0.0;
   }

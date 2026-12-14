@@ -8,7 +8,7 @@ import styles from "./features.module.css";
 
 export const metadata: Metadata = {
   title: "Workspaces · Nythra",
-  description: "Nythra's six workspaces: Research Desk, File Lab, Watchers, Shield, Studio and Visibility Check.",
+  description: "Nythra's seven workspaces: Research Desk, File Lab, Watchers, Shield, Studio, Visibility Check and Quantum Readiness.",
   alternates: { canonical: "/features" },
 };
 
@@ -17,7 +17,7 @@ export default function FeaturesIndex() {
     <>
       <SiteHeader />
       <main className={styles.main}>
-        <h1 className={styles.title}>Six workspaces</h1>
+        <h1 className={styles.title}>Seven workspaces</h1>
         <p className={styles.intro}>Each one does a real piece of work end to end, and shows you its plan before it runs.</p>
         <ul className={styles.grid}>
           {WORKSPACES.map((ws, i) => (

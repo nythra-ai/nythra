@@ -5,7 +5,17 @@
  */
 
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
-export type ShieldCheckKind = "site" | "dependencies" | "secrets" | "cicd" | "injection" | "visibility";
+export type ShieldCheckKind =
+  | "site"
+  | "dependencies"
+  | "secrets"
+  | "cicd"
+  | "injection"
+  | "visibility"
+  | "quantum-tls"
+  | "quantum-ssh"
+  | "quantum-code"
+  | "quantum-wallet";
 
 export type Reference = { label: string; url: string };
 
@@ -120,6 +130,17 @@ export const REFS = {
   securityTxt: { label: "RFC 9116: A File Format to Aid in Security Vulnerability Disclosure", url: "https://www.rfc-editor.org/rfc/rfc9116" },
   dmarc: { label: "RFC 7489: DMARC", url: "https://www.rfc-editor.org/rfc/rfc7489" },
   spf: { label: "RFC 7208: SPF", url: "https://www.rfc-editor.org/rfc/rfc7208" },
+  cwe327: cwe(327, "Use of a Broken or Risky Cryptographic Algorithm"),
+  fips203: { label: "NIST FIPS 203: ML-KEM (Module-Lattice-Based Key-Encapsulation Mechanism)", url: "https://csrc.nist.gov/pubs/fips/203/final" },
+  fips204: { label: "NIST FIPS 204: ML-DSA (Module-Lattice-Based Digital Signature)", url: "https://csrc.nist.gov/pubs/fips/204/final" },
+  fips205: { label: "NIST FIPS 205: SLH-DSA (Stateless Hash-Based Digital Signature)", url: "https://csrc.nist.gov/pubs/fips/205/final" },
+  nistIr8547: { label: "NIST IR 8547: Transition to Post-Quantum Cryptography Standards", url: "https://csrc.nist.gov/pubs/ir/8547/final" },
+  openssl35: { label: "OpenSSL 3.5 release notes (hybrid ML-KEM groups by default)", url: "https://openssl-library.org/news/openssl-3.5-notes/" },
+  go124: { label: "Go 1.24 release notes: X25519MLKEM768 on by default in crypto/tls", url: "https://go.dev/doc/go1.24" },
+  cloudflarePqc: { label: "Cloudflare: post-quantum cryptography", url: "https://developers.cloudflare.com/ssl/post-quantum-cryptography/" },
+  nginxEcdhCurve: { label: "nginx: ssl_ecdh_curve", url: "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ecdh_curve" },
+  openssh99: { label: "OpenSSH 9.9 release notes (mlkem768x25519-sha256)", url: "https://www.openssh.org/txt/release-9.9" },
+  openssh10: { label: "OpenSSH 10.0 release notes (ML-KEM hybrid by default)", url: "https://www.openssh.org/txt/release-10.0" },
 } satisfies Record<string, Reference>;
 
 /** Hides a secret, keeping just enough to recognize it ("ghp_…7Qx"). Secrets are never shown whole. */

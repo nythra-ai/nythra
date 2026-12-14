@@ -23,7 +23,7 @@ export const DOCS: DocPage[] = [
       {
         heading: "What Nythra is",
         blocks: [
-          { p: "Nythra is an AI agent that does the work, in six workspaces: Research Desk, File Lab, Watchers, Shield, Studio and Visibility Check. Chat is the door to all of them." },
+          { p: "Nythra is an AI agent that does the work, in seven workspaces: Research Desk, File Lab, Watchers, Shield, Studio, Visibility Check and Quantum Readiness. Chat is the door to all of them." },
           { p: "Bigger jobs run as tasks. Nythra shows you a plan first, and nothing runs until you approve it. While it works you can follow every step, and afterwards you can see how it got its result." },
         ],
       },
@@ -234,6 +234,7 @@ export const DOCS: DocPage[] = [
               "Secret leaks: paste code, a config file or a log. Checked entirely in your browser, with steps to rotate anything found.",
               "CI/CD: paste a GitHub Actions workflow, or check every workflow in a public repository.",
               "Prompt injection: paste text your AI will read, or scan a web page.",
+              "Post-quantum checks (TLS, SSH, code, wallets) have their own workspace: Quantum Readiness.",
             ],
           },
         ],
@@ -248,7 +249,7 @@ export const DOCS: DocPage[] = [
       {
         heading: "Good to know",
         blocks: [
-          { ul: [`${U.shieldChecksPerDay} checks a day run on the server (site, page, dependencies). Checks in your browser are unlimited.`, "Shield never attacks: no active tests, port scans or guessing of hidden paths. Only check what you own or are allowed to check."] },
+          { ul: [`${U.shieldChecksPerDay} checks a day run on the server (site, page, dependencies; Quantum Readiness's TLS and SSH checks share them). Checks in your browser are unlimited.`, "Shield never attacks: no active tests, port scans or guessing of hidden paths. Only check what you own or are allowed to check."] },
         ],
       },
     ],
@@ -315,6 +316,47 @@ export const DOCS: DocPage[] = [
     ],
   },
   {
+    slug: "quantum-readiness",
+    title: "Quantum Readiness",
+    description: "Post-quantum checks for your site's TLS, your SSH server, the cryptography in your code, and your wallet addresses.",
+    group: "Workspaces",
+    app: { href: "/app/quantum", label: "Open Quantum Readiness" },
+    sections: [
+      {
+        heading: "Why it matters now",
+        blocks: [
+          { p: "A large quantum computer could break RSA and elliptic-curve cryptography. Traffic recorded today could be decrypted then (“harvest now, decrypt later”), so key exchange matters now; signatures matter once such a computer exists. NIST has standardised the replacements: ML-KEM (FIPS 203) for key exchange, ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) for signatures." },
+        ],
+      },
+      {
+        heading: "The four checks",
+        blocks: [
+          {
+            ul: [
+              "Site (TLS): give a host (add :port if it is not 443). A few connections stop at the server's first reply and show whether it offers and prefers X25519MLKEM768, the hybrid key exchange current browsers use.",
+              "SSH server: give a host (add :port if it is not 22). Only the version line and the key exchange list the server sends before any login are read, to see whether mlkem768x25519-sha256 or sntrup761 is offered.",
+              "Code: paste code, a config file (nginx, Apache, sshd_config), a public key or package.json. It lists RSA, elliptic-curve and Diffie-Hellman use and the post-quantum algorithms already in place, in your browser.",
+              "Wallet: give a Bitcoin or Ethereum address. It shows whether the address's public key is already visible on the chain, which is where a quantum computer would strike first. Your browser asks mempool.space or a public Ethereum node directly.",
+            ],
+          },
+          { p: "Each report uses Shield's format and grade: severity, evidence, impact, fix and references. “Watch post-quantum news” and “NIST's post-quantum updates” open Watchers with that watcher filled in; you still see and approve the plan." },
+        ],
+      },
+      {
+        heading: "Good to know",
+        blocks: [
+          {
+            ul: [
+              `The TLS and SSH checks share Shield's ${U.shieldChecksPerDay} server checks a day; a check that fails is not counted. Code and wallet checks are unlimited.`,
+              "Sites and servers whose addresses belong to Cloudflare cannot be tested directly, because Cloudflare does not let the checker open raw connections to its own addresses. The check tells you so instead of guessing; Cloudflare states that every site it serves over TLS 1.3 supports post-quantum key agreement.",
+              "Only check what you own or are allowed to check. Nothing is attacked, logged in to or decrypted.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
     slug: "library-and-sharing",
     title: "Library and sharing",
     description: "Keep results, share them with a link, and what “Unedited · verified” means.",
@@ -324,7 +366,7 @@ export const DOCS: DocPage[] = [
       {
         heading: "Saving",
         blocks: [
-          { p: `Under a result, press “Save to Library”. You can save research reports, Shield and Visibility reports, Design Reviews, Slop Checks and File Lab answers. The Library keeps up to ${LIMITS.library.itemsPerBrowser} results of up to ${KB} KB each, exactly as Nythra produced them.` },
+          { p: `Under a result, press “Save to Library”. You can save research reports, Shield, Quantum Readiness and Visibility reports, Design Reviews, Slop Checks and File Lab answers. The Library keeps up to ${LIMITS.library.itemsPerBrowser} results of up to ${KB} KB each, exactly as Nythra produced them.` },
           { p: "Search by title, filter by workspace, open a preview, or delete a result." },
         ],
       },

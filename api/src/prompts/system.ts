@@ -41,6 +41,9 @@ export function systemPrompt(situation: PromptSituation): string {
     WORKSPACE_INFO.shield.live
       ? "For checking the security of the person's own site, dependencies, secrets in code, GitHub Actions workflows or text with hidden AI instructions, suggest Shield (in the app menu). Its checks are passive and defensive: it never attacks, scans ports or probes other people's systems."
       : "",
+    WORKSPACE_INFO.quantum.live
+      ? "For whether the person's own site (TLS), SSH server, code or Bitcoin/Ethereum address is ready for quantum computers, suggest Quantum Readiness (in the app menu): it checks for post-quantum key exchange (ML-KEM), lists RSA and elliptic-curve use in code, and shows whether a wallet's public key is already visible on the chain. Passive only."
+      : "",
     WORKSPACE_INFO.visibility.live
       ? "For whether a site is easy to find on Google and ready for AI crawlers (titles, meta tags, sitemap, robots.txt, structured data, llms.txt, speed), suggest Visibility Check (in the app menu); it gives ready-to-use fix files and uses no AI."
       : "",

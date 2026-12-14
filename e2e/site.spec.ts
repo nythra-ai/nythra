@@ -10,6 +10,7 @@ const WORKSPACES = [
   { slug: "shield", name: "Shield", app: "/app/shield" },
   { slug: "studio", name: "Studio", app: "/app/studio" },
   { slug: "visibility-check", name: "Visibility Check", app: "/app/visibility" },
+  { slug: "quantum-readiness", name: "Quantum Readiness", app: "/app/quantum" },
 ];
 
 /** The clickable area over the card that faces the camera (it moves with the card, so click by position). */
@@ -98,16 +99,16 @@ test("every workspace page: 3D card, real screenshots, a way into the app and th
       await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: ws.slug }).toBe(true);
     }
   }
-  // The index lists all six.
+  // The index lists all seven.
   await page.goto("/features");
-  await expect(page.locator('a[href^="/features/"]').filter({ has: page.locator("span") })).toHaveCount(6);
+  await expect(page.locator('a[href^="/features/"]').filter({ has: page.locator("span") })).toHaveCount(WORKSPACES.length);
 });
 
 test("the docs: every page in the sidebar opens, with previous and next links", async ({ page }) => {
   await page.goto("/docs");
   const sidebar = page.getByRole("navigation", { name: "Docs" });
   const links = await sidebar.getByRole("link").evaluateAll((items) => items.map((item) => [item.getAttribute("href"), item.textContent]));
-  expect(links).toHaveLength(11);
+  expect(links).toHaveLength(12);
   for (const [href, title] of links) {
     await page.goto(href!);
     await expect(page.getByRole("heading", { level: 1, name: title! })).toBeVisible();

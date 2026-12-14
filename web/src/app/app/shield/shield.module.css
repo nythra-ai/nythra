@@ -756,3 +756,35 @@
   max-height: 260px;
   overflow: auto;
 }
+
+/* Quantum readiness: which check to run. */
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.segment,
+.segmentActive {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid rgba(237, 232, 245, 0.2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.segmentActive {
+  border-color: var(--ink);
+  background: rgba(237, 232, 245, 0.08);
+  color: var(--ink);
+}
+
+.segment:focus-visible,
+.segmentActive:focus-visible {
+  outline: 2px solid #b9a6f0;
+  outline-offset: 3px;
+}

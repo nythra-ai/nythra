@@ -83,14 +83,39 @@ function WatcherList({ base, embedded }: { base: string; embedded: boolean }) {
   );
 }
 
+/** Ready-made watchers. A preset only fills the form; the plan is still shown before anything runs. */
+export const WATCHER_PRESETS = {
+  "post-quantum": { label: "Post-quantum news", kind: "news", topic: "post-quantum cryptography", urls: "", name: "Post-quantum news", schedule: "weekly" },
+  "nist-pqc": {
+    label: "NIST post-quantum updates",
+    kind: "page",
+    topic: "",
+    urls: "https://csrc.nist.gov/projects/post-quantum-cryptography/news",
+    name: "NIST post-quantum updates",
+    schedule: "weekly",
+  },
+} as const satisfies Record<string, { label: string; kind: WatcherKind; topic: string; urls: string; name: string; schedule: WatcherSchedule }>;
+export type WatcherPreset = keyof typeof WATCHER_PRESETS;
+
 function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
   const router = useRouter();
-  const [kind, setKind] = useState<WatcherKind>("page");
-  const [urls, setUrls] = useState("");
+  const params = useSearchParams();
+  const initial = WATCHER_PRESETS[params.get("preset") as WatcherPreset] ?? null;
+  const [kind, setKind] = useState<WatcherKind>(initial?.kind ?? "page");
+  const [urls, setUrls] = useState<string>(initial?.urls ?? "");
   const [selector, setSelector] = useState("");
-  const [topic, setTopic] = useState("");
-  const [name, setName] = useState("");
-  const [schedule, setSchedule] = useState<WatcherSchedule>("daily");
+  const [topic, setTopic] = useState<string>(initial?.topic ?? "");
+  const [name, setName] = useState<string>(initial?.name ?? "");
+  const [schedule, setSchedule] = useState<WatcherSchedule>(initial?.schedule ?? "daily");
+  function applyPreset(id: WatcherPreset) {
+    const preset = WATCHER_PRESETS[id];
+    setKind(preset.kind);
+    setUrls(preset.urls);
+    setTopic(preset.topic);
+    setName(preset.name);
+    setSchedule(preset.schedule);
+    setSelector("");
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,6 +140,14 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
   return (
     <form className={styles.panel} onSubmit={plan} aria-label="New watcher">
       <h2 className={styles.sectionTitle}>New watcher</h2>
+      <div className={styles.presets}>
+        <span className={styles.label}>Start from</span>
+        {(Object.keys(WATCHER_PRESETS) as WatcherPreset[]).map((id) => (
+          <button key={id} type="button" className={styles.presetButton} onClick={() => applyPreset(id)}>
+            {WATCHER_PRESETS[id].label}
+          </button>
+        ))}
+      </div>
       <fieldset className={styles.kinds}>
         <legend className={styles.label}>What to watch</legend>
         {(Object.keys(WATCHER_KIND_LABELS) as WatcherKind[]).map((option) => (
