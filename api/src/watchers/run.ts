@@ -1,5 +1,5 @@
-import type { TaskPermissions, WatcherConfig, WatcherEvent, WatcherTargetChange } from "@nythra/shared";
-import { parsePermissions } from "@nythra/shared";
+import type { TaskPermissions, WatcherConfig, WatcherEvent, WatcherKind, WatcherTargetChange } from "@nythra/shared";
+import { WATCHER_KINDS_WITHOUT_AI, parsePermissions } from "@nythra/shared";
 import { budgetMode, readBudget } from "../lib/budget";
 import type { Bindings, Config } from "../lib/config";
 import { loadConfig } from "../lib/overrides";
@@ -13,6 +13,7 @@ import { nextUtcMidnight, utcDay } from "../lib/time";
 import { readPage } from "../research/fetch-page";
 import { asData } from "../shield/sanitize";
 import { SCHEDULE_MS } from "./config";
+import { advisoriesSnapshot, advisoryTitles, findingsSummary, healthSnapshot } from "./health";
 import { detectChange, newArticles, normalizeSnapshot } from "./normalize";
 import { SUMMARY_TOKENS } from "./setup";
 import type { SnapshotRow, WatcherRow } from "./store";
@@ -65,7 +66,7 @@ export async function beginCheck(ctx: WatchContext, params: WatchParams): Promis
     return [];
   }
   const budget = await readBudget(db, utcDay());
-  if (budgetMode(budget.spent_usd, budget.reserved_usd, config.limits.aiBudgetUsdPerDay, config.limits.aiCheaperModelAt) === "low-power") {
+  if (!WATCHER_KINDS_WITHOUT_AI.includes(row.kind as WatcherKind) && budgetMode(budget.spent_usd, budget.reserved_usd, config.limits.aiBudgetUsdPerDay, config.limits.aiCheaperModelAt) === "low-power") {
     await putOff(db, row, "today's AI budget is used up. The check runs after it resets at 00:00 UTC.", Math.max(retry, nextUtcMidnight() + 5 * 60_000));
     return [];
   }
@@ -88,7 +89,19 @@ export async function checkTarget(ctx: WatchContext, params: WatchParams, target
   })();
   let content: string;
   let error: string | null = null;
-  if (target === "news" && "topic" in watcherConfig) {
+  if ("site" in watcherConfig) {
+    const result = await healthSnapshot(target, { db, permissions, testHosts: testHosts(config, ctx.env), origin: config.primaryOrigin });
+    if ("error" in result) {
+      error = result.error;
+      content = "";
+    } else content = result.content;
+  } else if ("packages" in watcherConfig) {
+    const result = await advisoriesSnapshot(watcherConfig.packages);
+    if ("error" in result) {
+      error = result.error;
+      content = "";
+    } else content = result.content;
+  } else if (target === "news" && "topic" in watcherConfig) {
     try {
       const gate: Gate = { db, config, requester: requesterFor(row), waitUntil: ctx.waitUntil };
       const { response } = await tavilySearch(gate, "watcher.news", {
@@ -182,7 +195,22 @@ export async function reportCheck(ctx: WatchContext, params: WatchParams): Promi
   let model: string | null = null;
   let costUsd = 0;
   const hasNews = articles.length > 0;
-  if (changes.length || hasNews) {
+  // Health and dependency watchers: the change is a list of findings, summarized by code (no AI).
+  if (changes.length && WATCHER_KINDS_WITHOUT_AI.includes(row.kind as WatcherKind)) {
+    const kind = row.kind as "site-health" | "dependencies";
+    const added = changes.flatMap((change) => change.added).filter((line) => !/ grade [A-F]$/.test(line));
+    const titles = kind === "dependencies" ? await advisoryTitles(added.map((line) => line.split(": ").pop() ?? "")) : new Map<string, string>();
+    const title =
+      kind === "dependencies"
+        ? added.length
+          ? `${added.length} new advisor${added.length === 1 ? "y" : "ies"}: ${row.name}`
+          : `Advisories changed: ${row.name}`
+        : added.length
+          ? `New problems: ${row.name}`
+          : `Health changed: ${row.name}`;
+    const sources = kind === "dependencies" ? [...new Set(added.map((line) => `https://osv.dev/vulnerability/${line.split(": ").pop()}`))].slice(0, 10) : changes.map((change) => change.target);
+    await addEvent(ctx, config, row, { kind: "change", title, summary: findingsSummary(kind, changes, titles), details: { changes, articles: [], sources }, model: null, costUsd: 0 });
+  } else if (changes.length || hasNews) {
     const material = [
       ...changes.map((change) =>
         asData("change", { page: change.target }, [...change.removed.map((line) => `- removed: ${line}`), ...change.added.map((line) => `+ added: ${line}`)].join("\n").slice(0, 6000)),

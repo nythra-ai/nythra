@@ -23,6 +23,10 @@ export default function PrivacyPage() {
         you. Everything you make belongs to that id: another browser or device starts empty, and clearing this site&apos;s cookies starts over.
       </p>
       <p>
+        If you link another browser with a one-time code, it gets the same id. Until the code is used or expires ({LIMITS.browserLinks.codeMinutes}
+        minutes), Nythra keeps a keyed hash of the code and your browser&apos;s id encrypted; both are deleted when it is used.
+      </p>
+      <p>
         The people who run Nythra sign in with a separate cookie (<code>__Host-nythra_session</code>); visitors never get one.
       </p>
 
@@ -30,7 +34,10 @@ export default function PrivacyPage() {
       <ul>
         <li>Your conversations and the material you attach to them.</li>
         <li>Your tasks: their plans, steps, results and research reports, with the sources they read.</li>
-        <li>Your watchers, the text of the pages they watch (to compare with the next check), and what they found in your inbox.</li>
+        <li>
+          Your watchers, the text of the pages they watch (to compare with the next check), and what they found in your inbox. A dependency watcher
+          keeps the package names and versions you gave it, and the advisories found for them.
+        </li>
         <li>Results you save to your Library, and the share links you make (only a fingerprint of each link is kept).</li>
         <li>Your task settings, and today&apos;s counters for the daily limits.</li>
         <li>Problems you report through the report form.</li>
@@ -61,12 +68,17 @@ export default function PrivacyPage() {
       <ul>
         <li>Cloudflare hosts Nythra and its database, and may keep short-lived technical request logs.</li>
         <li>Tavily runs web searches for Research Desk and news watchers (the search words only).</li>
+        <li>OSV.dev is asked by Nythra&apos;s server about the package names and versions of a dependency watcher, on its schedule.</li>
         <li>Google PageSpeed Insights measures speed in Visibility Check, when that is switched on (the page address only).</li>
         <li>Shield&apos;s dependency and CI/CD checks ask OSV.dev, the npm registry and GitHub directly from your browser.</li>
         <li>
           Quantum Readiness&apos;s wallet check asks mempool.space (or blockstream.info if it does not answer) for a Bitcoin address, and a
           public Ethereum node (ethereum-rpc.publicnode.com) for an Ethereum address, directly from your browser. Only the public address is
           sent; Nythra&apos;s server never sees it.
+        </li>
+        <li>
+          Shield&apos;s Remote MCP Check asks the MCP server address you give for its list of tools, as an MCP client would; it calls no tool
+          and sends nothing of yours. MCP configurations, tool lists and skills you paste are checked in your browser and not stored.
         </li>
         <li>
           Quantum Readiness&apos;s TLS and SSH checks open a few connections from Cloudflare to the host you give, and read only the

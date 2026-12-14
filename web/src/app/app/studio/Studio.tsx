@@ -2,20 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { DesignReview, MeResponse, Seal, SlopCheckContent } from "@nythra/shared";
+import type { DesignReview, MeResponse, Seal, ShieldReport, SlopCheckContent } from "@nythra/shared";
 import { SaveToLibrary } from "@/components/SaveToLibrary";
 import { apiGet, apiSend } from "@/lib/api";
 import { openChatWithContext } from "@/lib/chat-context";
 import { refreshStatus } from "@/lib/status";
+import { accessibilityReport } from "@/lib/studio/a11y";
 import { analyzeDocument, prepareHtml } from "@/lib/studio/slop";
 import type { Light, SlopResult } from "@/lib/studio/slop";
 import { SLOP_RULES } from "@/lib/studio/slop-rules";
 import { prepareScreenshot } from "@/lib/studio/image";
 import shield from "../shield/shield.module.css";
+import { ReportView } from "../shield/ReportView";
 import { Radar } from "./Radar";
 import styles from "./studio.module.css";
 
-type Tab = "review" | "slop";
+type Tab = "review" | "slop" | "a11y";
 
 export function Studio({ embedded = false }: { embedded?: boolean } = {}) {
   const [tab, setTab] = useState<Tab>("review");
@@ -30,7 +32,8 @@ export function Studio({ embedded = false }: { embedded?: boolean } = {}) {
           <h1 className={shield.title}>Studio</h1>
         <p className={shield.lead}>
           A second pair of eyes on what you design. Design Review scores a screenshot on six dimensions, with the concept weighing most.
-          Slop Check looks for the generic &ldquo;made by AI&rdquo; look and for text that is too small or too faint, without AI.
+          Slop Check looks for the generic &ldquo;made by AI&rdquo; look and for text that is too small or too faint, and Accessibility Check
+          for what keeps people using screen readers, keyboards or zoom out, both without AI.
         </p>
         </>
       )}
@@ -39,6 +42,7 @@ export function Studio({ embedded = false }: { embedded?: boolean } = {}) {
           [
             ["review", "Design Review"],
             ["slop", "Slop Check"],
+            ["a11y", "Accessibility"],
           ] as [Tab, string][]
         ).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? shield.tabActive : shield.tab} onClick={() => setTab(id)}>
@@ -46,7 +50,7 @@ export function Studio({ embedded = false }: { embedded?: boolean } = {}) {
           </button>
         ))}
       </div>
-      {tab === "review" ? <Review signedIn={signedIn} /> : <Slop />}
+      {tab === "review" ? <Review signedIn={signedIn} /> : tab === "slop" ? <Slop key="slop" check="slop" /> : <Slop key="a11y" check="a11y" />}
     </div>
   );
 }
@@ -221,8 +225,10 @@ function slopContent(target: string, result: SlopResult): SlopCheckContent {
 
 const LIGHT_LABEL: Record<Light, string> = { red: "Red", yellow: "Yellow", green: "Green" };
 
-function Slop() {
+/** Slop Check, or Accessibility Check on the same sandboxed copy of a page. */
+function Slop({ check }: { check: "slop" | "a11y" }) {
   const router = useRouter();
+  const [a11y, setA11y] = useState<ShieldReport | null>(null);
   const [mode, setMode] = useState<"url" | "html">("url");
   const [url, setUrl] = useState("");
   const [html, setHtml] = useState("");
@@ -236,6 +242,7 @@ function Slop() {
     event.preventDefault();
     setError(null);
     setResult(null);
+    setA11y(null);
     setDoc(null);
     if (mode === "html") {
       if (!html.trim()) return;
@@ -261,7 +268,8 @@ function Slop() {
     await Promise.race([inner.fonts?.ready, new Promise((resolve) => setTimeout(resolve, 3000))]);
     await new Promise((resolve) => setTimeout(resolve, 300));
     try {
-      setResult(analyzeDocument(inner));
+      if (check === "a11y") setA11y(accessibilityReport(inner, doc?.target ?? "the page"));
+      else setResult(analyzeDocument(inner));
     } catch {
       setError("Nythra could not read this page's layout.");
     }
@@ -288,29 +296,29 @@ function Slop() {
       <form className={shield.panel} onSubmit={run}>
         <div className={styles.modes}>
           <label className={shield.radio}>
-            <input type="radio" name="slop-mode" checked={mode === "url"} onChange={() => setMode("url")} /> A page address
+            <input type="radio" name={`${check}-mode`} checked={mode === "url"} onChange={() => setMode("url")} /> A page address
           </label>
           <label className={shield.radio}>
-            <input type="radio" name="slop-mode" checked={mode === "html"} onChange={() => setMode("html")} /> Paste HTML
+            <input type="radio" name={`${check}-mode`} checked={mode === "html"} onChange={() => setMode("html")} /> Paste HTML
           </label>
         </div>
         {mode === "url" ? (
           <>
-            <label className={shield.label} htmlFor="slop-url">
+            <label className={shield.label} htmlFor={`${check}-url`}>
               Page address
             </label>
-            <input id="slop-url" className={shield.input} value={url} placeholder="https://example.com" onChange={(event) => setUrl(event.target.value)} />
+            <input id={`${check}-url`} className={shield.input} value={url} placeholder="https://example.com" onChange={(event) => setUrl(event.target.value)} />
           </>
         ) : (
           <>
-            <label className={shield.label} htmlFor="slop-html">
+            <label className={shield.label} htmlFor={`${check}-html`}>
               HTML (with its CSS inline or in a style tag)
             </label>
-            <textarea id="slop-html" className={shield.textarea} rows={10} value={html} onChange={(event) => setHtml(event.target.value)} />
+            <textarea id={`${check}-html`} className={shield.textarea} rows={10} value={html} onChange={(event) => setHtml(event.target.value)} />
           </>
         )}
         <button type="submit" className={shield.primaryButton} disabled={busy || (mode === "url" ? !url.trim() : !html.trim())}>
-          {busy ? "Checking…" : "Run Slop Check"}
+          {busy ? "Checking…" : check === "a11y" ? "Run Accessibility Check" : "Run Slop Check"}
         </button>
         <p className={shield.note}>
           No AI and no daily allowance. The page is shown below in a sandbox with its scripts removed, and the check reads the styles your
@@ -325,9 +333,10 @@ function Slop() {
       </form>
       {doc && (
         <div className={styles.frameWrap}>
-          <iframe ref={frame} title="The checked page (scripts off)" sandbox="allow-same-origin" srcDoc={doc.html} className={styles.frame} onLoad={analyze} data-testid="slop-frame" />
+          <iframe ref={frame} title="The checked page (scripts off)" sandbox="allow-same-origin" srcDoc={doc.html} className={styles.frame} onLoad={analyze} data-testid={check === "a11y" ? "a11y-frame" : "slop-frame"} />
         </div>
       )}
+      {a11y && <ReportView report={a11y} />}
       {result && (
         <section className={shield.report} aria-label="Slop Check" data-testid="slop-result">
           <h2 className={shield.reportTitle}>Slop Check</h2>

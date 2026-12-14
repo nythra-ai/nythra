@@ -195,7 +195,7 @@ export const DOCS: DocPage[] = [
         blocks: [
           {
             ol: [
-              "Choose what to watch: a page (optionally only the part matching a CSS selector, such as #pricing), news on a topic, or two to five competitors' pages.",
+              "Choose what to watch: a page (optionally only the part matching a CSS selector, such as #pricing), news on a topic, two to five competitors' pages, a site's health, or your dependencies.",
               "Choose daily or weekly and press “Plan the watcher”.",
               "Approve the plan. Nythra takes a first snapshot and starts watching.",
             ],
@@ -207,6 +207,7 @@ export const DOCS: DocPage[] = [
         blocks: [
           { p: "On schedule Nythra reads again and compares. Dates, times, “x ago”, view counts and ad labels are set aside, so only real changes count. When something changed, the AI summarizes the difference and it appears in your inbox." },
           { p: "Check now runs a check at once (at most every 10 minutes per watcher). Pause, Resume and Delete are on each watcher." },
+          { p: "Two kinds use no AI at all and keep running when the daily AI budget is spent. A site's health (Drift Watch) runs a Full Site Check of a page each time and tells you which SEO or security problems are new and which got fixed; start one with “Watch this site every week” under a Visibility report. Dependencies (Security Watch) asks OSV.dev each time about the exact package versions you gave and tells you only about new advisories; start one with “Watch for new advisories” under a Dependency Check." },
         ],
       },
       {
@@ -220,7 +221,7 @@ export const DOCS: DocPage[] = [
   {
     slug: "shield",
     title: "Shield",
-    description: "Passive, defensive checks for sites, dependencies, secrets, CI/CD and prompt injection.",
+    description: "Passive, defensive checks for sites, dependencies, secrets, CI/CD, prompt injection, and MCP servers and skills.",
     group: "Workspaces",
     app: { href: "/app/shield", label: "Open Shield" },
     sections: [
@@ -234,6 +235,7 @@ export const DOCS: DocPage[] = [
               "Secret leaks: paste code, a config file or a log. Checked entirely in your browser, with steps to rotate anything found.",
               "CI/CD: paste a GitHub Actions workflow, or check every workflow in a public repository.",
               "Prompt injection: paste text your AI will read, or scan a web page.",
+              "MCP & Skills: paste an MCP configuration, a server's tool list or a SKILL.md (checked in your browser), or give a remote MCP server's address. Nythra lists its tools the way an MCP client does, speaking MCP 2026-07-28 or the earlier handshake, and never calls a tool. Servers that need sign-in cannot be listed; paste their tool list instead.",
               "Post-quantum checks (TLS, SSH, code, wallets) have their own workspace: Quantum Readiness.",
             ],
           },
@@ -257,7 +259,7 @@ export const DOCS: DocPage[] = [
   {
     slug: "studio",
     title: "Studio",
-    description: "Design Review of a screenshot, and Slop Check for the generic AI look and readability.",
+    description: "Design Review of a screenshot, Slop Check for the generic AI look and readability, and an Accessibility Check.",
     group: "Workspaces",
     app: { href: "/app/studio", label: "Open Studio" },
     sections: [
@@ -282,7 +284,15 @@ export const DOCS: DocPage[] = [
           { note: "Pasted HTML that links its CSS with relative addresses can't load it; paste the CSS in a style tag, or use the page address." },
         ],
       },
-      { heading: "Good to know", blocks: [{ ul: [`${U.designReviewsPerDay} Design Reviews a day.`, "Slop Check is unlimited."] }] },
+      {
+        heading: "Accessibility Check",
+        blocks: [
+          { p: "On the Accessibility tab, give a page address or paste HTML and press “Run Accessibility Check”. It reads the same sandboxed copy as Slop Check, in your browser, without AI, and grades what it finds against WCAG 2.2." },
+          { p: "It looks for images without a text alternative, form fields without a label (a placeholder is not one), buttons and links without a name or with vague text like “read more”, a missing page title or language, a missing main heading or skipped heading levels, elements that jump ahead in the keyboard order, frames without a title, sound that plays on its own, zoom turned off, and small targets packed close together." },
+          { note: "Colour contrast and text size are in Slop Check. Keyboard traps, visible focus and anything a script adds later cannot be read this way: test with a keyboard and a screen reader too." },
+        ],
+      },
+      { heading: "Good to know", blocks: [{ ul: [`${U.designReviewsPerDay} Design Reviews a day.`, "Slop Check and Accessibility Check are unlimited."] }] },
     ],
   },
   {
@@ -398,6 +408,19 @@ export const DOCS: DocPage[] = [
         blocks: [
           { p: "There are no accounts. Nythra gives your browser a random id (a cookie with nothing personal in it), and your conversations, tasks, watchers, inbox and saved results belong to that id." },
           { p: "Another browser or device starts empty. Clearing this site's cookies starts over too: what you made before can no longer be reached from that browser, and is deleted later." },
+        ],
+      },
+      {
+        heading: "Use it on another browser",
+        blocks: [
+          {
+            ol: [
+              "On the browser that has your data, open This browser and press “Get a link code”.",
+              `Within ${LIMITS.browserLinks.codeMinutes} minutes, on the other browser, open This browser, type the code under “Have a code from another browser?” and press “Link this browser”.`,
+              "Both browsers now share the same conversations, results, watchers, inbox and daily limits. Anything the second browser already had joins in.",
+            ],
+          },
+          { p: "A code works once and expires after ten minutes; Nythra stores only a keyed hash of it. Anyone who enters it sees everything, so only use it on browsers you own. “Delete everything” on one linked browser deletes it for all of them." },
         ],
       },
       {

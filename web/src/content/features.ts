@@ -93,6 +93,8 @@ export const FEATURES: FeatureCopy[] = [
       "Watch a page, or one part of it chosen with a CSS selector.",
       "Watch the news on a topic.",
       "Watch two to five competitor pages together.",
+      "Drift Watch: a weekly Full Site Check of your page that tells you what newly broke (SEO or security) and what got fixed, without AI.",
+      "Security Watch: your dependencies' exact versions checked against OSV.dev, reporting only new advisories, without AI.",
       "Check daily or weekly, or right now (at most once every 10 minutes per watcher).",
       "Summarize what changed, and put it in your inbox.",
     ],
@@ -127,6 +129,7 @@ export const FEATURES: FeatureCopy[] = [
       "Secret Leak Check, entirely in your browser, with a guide to rotating what it finds.",
       "CI/CD Check for GitHub Actions workflows.",
       "Prompt Injection Scanner for text or a web page your AI will read.",
+      "MCP & Skill Check: MCP client configurations, the tools a server offers (also a remote server, listed without calling any tool) and agent skills, for tool poisoning, unpinned packages, leaked keys and too much reach.",
     ],
     steps: [
       "You choose a check and give it a site, a repository, a file or some text.",
@@ -155,6 +158,7 @@ export const FEATURES: FeatureCopy[] = [
       "Slop Check on a page address or pasted HTML: purple gradients, neon glows, emoji icons, left-border cards, labels over every heading, gradient text.",
       "Readability: text under 14px, and contrast measured against WCAG AA.",
       "Red, yellow and green lights, with the element and its real values for every finding.",
+      "Accessibility Check (WCAG 2.2, without AI): text alternatives, labels and names for fields, buttons and links, page title and language, heading order, keyboard order, frames, autoplaying sound, zoom and crowded small targets.",
     ],
     steps: [
       "Design Review: your screenshot is scaled down in your browser and sent to the AI with the rubric. The overall score is computed by code from the six scores.",

@@ -73,7 +73,7 @@ export { keyWords, normalize, numbersIn, paragraphs, selectPassages, tokenSpans,
 export type { Passage, SourceText, TokenSpan } from "./text";
 export { diffLines } from "./diff";
 export type { LineChange } from "./diff";
-export { WATCHER_KIND_LABELS } from "./watchers";
+export { WATCHED_PACKAGES_MAX, WATCHER_KINDS_WITHOUT_AI, WATCHER_KIND_LABELS } from "./watchers";
 export type {
   CreateWatcherRequest,
   InboxResponse,
@@ -85,6 +85,7 @@ export type {
   WatcherStatus,
   WatcherSummary,
   WatcherTargetChange,
+  WatchedPackage,
   WatchersResponse,
 } from "./watchers";
 export { FINDING_LABELS, asData, escapeWrapper, looksLikeInstructions, shieldText, stripInvisible } from "./sanitize";
@@ -101,3 +102,5 @@ export { GUARDIAN_ACTIONS } from "./guardian";
 export type { GuardianAction, GuardianProposal, GuardianResponse, ProposalStatus, ProposeRequest } from "./guardian";
 export { REPORT_KINDS, REPORT_LIMITS } from "./reports";
 export type { AdminReport, ReportKind } from "./reports";
+export { analyzeTools, canonicalTools, toolsFingerprint, toolsFromJson } from "./mcp";
+export type { McpTool } from "./mcp";

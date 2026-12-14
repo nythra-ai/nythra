@@ -12,6 +12,7 @@ import { nextUtcMidnight, utcDay } from "../lib/time";
 import { readPage } from "../research/fetch-page";
 import { siteCheck } from "../sitecheck/check";
 import { quantumSshCheck, quantumTlsCheck } from "../quantum/check";
+import { remoteMcpCheck } from "../mcp/remote";
 import { prefsOf } from "../tasks/store";
 import { ownerKey } from "../lib/owner";
 
@@ -98,6 +99,21 @@ for (const [path, run] of [
     return c.json<{ report: ShieldReport; seal: Seal }>({ report, seal: await sealResult(c.var.config.sessionSecret!, "shield-report", report) });
   });
 }
+
+/** Remote MCP Check: list a remote MCP server's tools (never call one) and check them. */
+shield.post("/shield/mcp-remote", async (c) => {
+  const url = urlFrom(await readJson(c));
+  if (!url) return fail(c, 400, "Give the address of the MCP server, often ending in /mcp.");
+  const taken = await takeCheck(c);
+  if ("error" in taken) return taken.error;
+  const permissions = (await prefsOf(c.env.DB, ownerKey(c))).permissions;
+  const report = await remoteMcpCheck(url, { db: c.env.DB, permissions, testHosts: testHosts(c) });
+  if ("error" in report) {
+    await refundQuota(c.env.DB, "shieldChecks", taken.checks, utcDay());
+    return fail(c, 422, report.error);
+  }
+  return c.json<{ report: ShieldReport; seal: Seal }>({ report, seal: await sealResult(c.var.config.sessionSecret!, "shield-report", report) });
+});
 
 /** A check that runs in the browser (dependencies) takes one of today's checks; nothing about it is sent. */
 shield.post("/shield/start", async (c) => {

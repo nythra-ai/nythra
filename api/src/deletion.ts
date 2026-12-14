@@ -38,6 +38,7 @@ export const BROWSER_DATA_STEPS: BrowserStep[] = [
   { table: "conversations", statement: (db, owner) => db.prepare("DELETE FROM conversations WHERE owner = ?1").bind(owner) },
   { table: "browser_prefs", statement: (db, owner) => db.prepare("DELETE FROM browser_prefs WHERE owner = ?1").bind(owner) },
   { table: "reports", statement: (db, owner) => db.prepare("DELETE FROM reports WHERE owner = ?1").bind(owner) },
+  { table: "browser_link_codes", statement: (db, owner) => db.prepare("DELETE FROM browser_link_codes WHERE owner = ?1").bind(owner) },
   { table: "quota_usage", statement: (db, owner) => db.prepare("DELETE FROM quota_usage WHERE subject = ?1").bind(owner) },
   {
     // instr, not LIKE: D1 rejects LIKE patterns this long ("pattern too complex").
@@ -137,4 +138,14 @@ export const USER_DATA_TABLES = [...new Set([...BROWSER_DATA_STEPS.map((step) =>
 
 export function deletionStatements(db: D1Database, who: DeletionSubject): D1PreparedStatement[] {
   return USER_DATA_STEPS.map((step) => step.statement(db, who));
+}
+
+/**
+ * Linking a browser to another one: what this browser made so far moves to the shared id, so
+ * nothing is lost. Settings and today's counters of the shared id win (they are not moved).
+ */
+export function browserMergeStatements(db: D1Database, from: string, to: string): D1PreparedStatement[] {
+  return ["conversations", "messages", "tasks", "watchers", "watcher_events", "library_items", "shares", "reports"].map((table) =>
+    db.prepare(`UPDATE ${table} SET owner = ?2 WHERE owner = ?1`).bind(from, to),
+  );
 }

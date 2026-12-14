@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { strToU8, zipSync } from "fflate";
 import type { FixFile, MeResponse, Seal, VisibilityReport } from "@nythra/shared";
@@ -199,6 +200,12 @@ function VisibilityResult({ report, seal }: { report: VisibilityReport; seal: Se
       <section className={styles.report} aria-label="Save">
         <h2 className={styles.reportTitle}>Keep or share this report</h2>
         <SaveToLibrary request={() => ({ kind: "visibility-report", title: `${report.security ? "Full Site Check" : "Visibility Check"}: ${report.target}`, content: report, seal })} />
+        <p className={styles.note}>
+          <Link href={`/app/watchers?kind=site-health&site=${encodeURIComponent(report.target)}`} data-testid="watch-site">
+            Watch this site every week
+          </Link>
+          : a Drift Watch runs this check again without AI and tells you when something breaks or gets fixed.
+        </p>
       </section>
     </>
   );

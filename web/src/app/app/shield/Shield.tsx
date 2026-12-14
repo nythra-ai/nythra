@@ -1,23 +1,27 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { injectionReport, shieldText } from "@nythra/shared";
 import type { MeResponse, Seal, ShieldReport } from "@nythra/shared";
 import { apiGet, apiSend } from "@/lib/api";
 import { cicdReport } from "@/lib/shield/cicd";
-import { dependencyReport, fetchFromGitHub, repoOf } from "@/lib/shield/deps";
+import { dependencyReport, fetchFromGitHub, parseManifest, repoOf } from "@/lib/shield/deps";
+import { handWatchPackages } from "@/lib/watch-handoff";
 import { secretsReport } from "@/lib/shield/secrets";
 import { refreshStatus } from "@/lib/status";
+import { Mcp } from "./Mcp";
 import { ReportView } from "./ReportView";
 import styles from "./shield.module.css";
 
-type Tab = "site" | "dependencies" | "secrets" | "cicd" | "injection";
+type Tab = "site" | "dependencies" | "secrets" | "cicd" | "injection" | "mcp";
 const TABS: [Tab, string][] = [
   ["site", "Site Check"],
   ["dependencies", "Dependencies"],
   ["secrets", "Secret leaks"],
   ["cicd", "CI/CD"],
   ["injection", "Prompt injection"],
+  ["mcp", "MCP & Skills"],
 ];
 
 export function Shield({ embedded = false }: { embedded?: boolean } = {}) {
@@ -49,6 +53,7 @@ export function Shield({ embedded = false }: { embedded?: boolean } = {}) {
       {tab === "secrets" && <Secrets />}
       {tab === "cicd" && <CiCd />}
       {tab === "injection" && <Injection signedIn={signedIn} />}
+      {tab === "mcp" && <Mcp />}
     </div>
   );
 }
@@ -100,11 +105,15 @@ function Dependencies({ signedIn }: { signedIn: boolean | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ShieldReport | null>(null);
+  const [watchable, setWatchable] = useState<{ packages: { name: string; version: string }[]; source: string } | null>(null);
+  const router = useRouter();
   if (signedIn === null) return null;
 
   async function run(text: string, target: string) {
     setError(null);
     setReport(null);
+    const parsed = parseManifest(text);
+    setWatchable("error" in parsed ? null : { packages: parsed.dependencies.map((dependency) => ({ name: dependency.name, version: dependency.version })), source: target });
     const started = await apiSend("POST", "/shield/start", { kind: "dependencies" });
     void refreshStatus();
     if (!started.ok) {
@@ -188,6 +197,25 @@ function Dependencies({ signedIn }: { signedIn: boolean | null }) {
         )}
       </div>
       {report && <ReportView report={report} />}
+      {report && watchable && (
+        <div className={styles.panel}>
+          <p className={styles.note}>
+            New advisories appear for old versions too. A Security Watch asks OSV.dev about these {watchable.packages.length} exact versions every week, without AI, and tells
+            you only what is new.
+          </p>
+          <button
+            type="button"
+            className={styles.button}
+            data-testid="watch-deps"
+            onClick={() => {
+              handWatchPackages(watchable.packages, watchable.source);
+              router.push("/app/watchers?kind=dependencies");
+            }}
+          >
+            Watch for new advisories
+          </button>
+        </div>
+      )}
     </>
   );
 }

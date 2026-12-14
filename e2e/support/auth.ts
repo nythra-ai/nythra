@@ -79,13 +79,16 @@ export function d1<T = Record<string, unknown>>(sql: string): T[] {
       const output = execFileSync(
         "npx",
         ["wrangler", "d1", "execute", "nythra", "--local", "--persist-to", ".wrangler/e2e-main", "--json", "--command", sql],
-        { cwd: API_DIR, encoding: "utf8", env: { ...process.env, CI: "1" }, stdio: ["ignore", "pipe", "pipe"] },
+        // A wrangler call that hangs (it happens under load) is killed and tried again instead of
+        // holding the whole test for minutes.
+        { cwd: API_DIR, encoding: "utf8", env: { ...process.env, CI: "1" }, stdio: ["ignore", "pipe", "pipe"], timeout: 60_000, killSignal: "SIGKILL" },
       );
       const parsed = JSON.parse(output) as { results: T[] }[];
       return parsed.flatMap((part) => part.results);
     } catch (error) {
       const text = String((error as { stdout?: string; stderr?: string }).stdout ?? "") + String((error as { stderr?: string }).stderr ?? "");
-      if (attempt >= 6 || !/SQLITE_BUSY|database is locked/i.test(text)) throw error;
+      const timedOut = (error as { code?: string; signal?: string }).code === "ETIMEDOUT" || (error as { signal?: string }).signal === "SIGKILL";
+      if (attempt >= 6 || !(timedOut || /SQLITE_BUSY|database is locked/i.test(text))) throw error;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250 * attempt);
     }
   }

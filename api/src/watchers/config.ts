@@ -1,4 +1,5 @@
-import type { CreateWatcherRequest, WatcherConfig, WatcherKind, WatcherSchedule } from "@nythra/shared";
+import { WATCHED_PACKAGES_MAX } from "@nythra/shared";
+import type { CreateWatcherRequest, WatchedPackage, WatcherConfig, WatcherKind, WatcherSchedule } from "@nythra/shared";
 import { openableUrl, safeSelector } from "../research/fetch-page";
 
 /** Checks a request to create a watcher. Pure (given the development test hosts). */
@@ -17,6 +18,31 @@ export function parseWatcherRequest(value: unknown, maxUrls: number, testHosts: 
     const topic = typeof body.topic === "string" ? body.topic.replace(/\s+/g, " ").trim() : "";
     if (topic.length < 3 || topic.length > 120) return "Write a news topic of 3 to 120 characters.";
     return { kind: "news", name: name || `News: ${topic}`, schedule: body.schedule, config: { topic } };
+  }
+  if (body.kind === "site-health") {
+    const raw = typeof body.site === "string" ? body.site.trim() : "";
+    const target = openableUrl(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`, testHosts);
+    if (!raw || !target) return "Give the public address of the page to keep an eye on.";
+    return { kind: "site-health", name: name || `Health: ${target.host}`, schedule: body.schedule, config: { site: target.url } };
+  }
+  if (body.kind === "dependencies") {
+    const list = Array.isArray(body.packages) ? body.packages : [];
+    const packages: WatchedPackage[] = [];
+    const seen = new Set<string>();
+    for (const item of list) {
+      const packageName = typeof item?.name === "string" ? item.name.trim() : "";
+      const version = typeof item?.version === "string" ? item.version.trim() : "";
+      if (!/^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]{0,213}$/i.test(packageName) || !/^\d+\.\d+\.\d+[\w.+-]{0,40}$/.test(version)) continue;
+      const key = `${packageName}@${version}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        packages.push({ name: packageName, version });
+      }
+    }
+    if (!packages.length) return "Give the packages to follow, with exact versions (open a package-lock.json).";
+    if (packages.length > WATCHED_PACKAGES_MAX) return `A Security Watch follows at most ${WATCHED_PACKAGES_MAX} packages.`;
+    const source = typeof body.source === "string" ? body.source.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+    return { kind: "dependencies", name: name || `Dependencies: ${source || `${packages.length} packages`}`, schedule: body.schedule, config: { packages, source: source || "pasted list" } };
   }
   if (body.kind !== "page" && body.kind !== "competitors") return "Choose what kind of watcher this is.";
   const raw = Array.isArray(body.urls) ? body.urls.filter((url): url is string => typeof url === "string" && url.trim() !== "") : [];

@@ -99,6 +99,10 @@ const CHECK_NAMES: Record<string, string> = {
   "quantum-ssh": "Post-Quantum SSH Check",
   "quantum-code": "Crypto Inventory",
   "quantum-wallet": "Wallet Exposure Check",
+  "mcp-config": "MCP Config Check",
+  "mcp-tools": "Tool & Skill Check",
+  "mcp-remote": "Remote MCP Check",
+  accessibility: "Accessibility Check",
 };
 
 function shield(content: unknown): string {

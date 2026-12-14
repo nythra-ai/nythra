@@ -84,6 +84,14 @@ export const LIMITS = {
     /** Largest saved result, in bytes of JSON (kept small: saving and verifying must fit the Workers free CPU limit). */
     maxItemBytes: 256 * 1024,
   },
+  browserLinks: {
+    /** How long a code to link another browser stays valid, in minutes. */
+    codeMinutes: 10,
+    /** Codes one browser can make per hour. */
+    codesPerHour: 5,
+    /** Codes one browser, or one network, can try per hour (a code has 8 characters from 31). */
+    attemptsPerHour: 10,
+  },
   guardians: {
     /** Guardian approvals a dangerous action needs. */
     approvalsNeeded: 2,

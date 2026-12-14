@@ -7,6 +7,7 @@ export type AuditAction =
   | "logout.everywhere"
   | "account.deleted"
   | "browser.deleted"
+  | "browser.linked"
   | "admin.pause"
   | "admin.unpause"
   | "admin.report"

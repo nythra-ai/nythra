@@ -36,6 +36,8 @@ export type TaskStepAction =
   | "fact-check"
   | "watch-snapshot"
   | "watch-news"
+  | "watch-health"
+  | "watch-deps"
   | "watch-activate";
 
 /** One line of a step's work trail: what was searched, read, turned down or flagged. */

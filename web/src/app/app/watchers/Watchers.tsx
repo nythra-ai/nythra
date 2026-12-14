@@ -4,11 +4,21 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { WATCHER_KIND_LABELS } from "@nythra/shared";
-import type { MeResponse, TaskResponse, WatcherKind, WatcherResponse, WatcherSchedule, WatcherSummary, WatchersResponse } from "@nythra/shared";
+import type { MeResponse, TaskResponse, WatchedPackage, WatcherConfig, WatcherKind, WatcherResponse, WatcherSchedule, WatcherSummary, WatchersResponse } from "@nythra/shared";
 import { apiGet, apiSend } from "@/lib/api";
+import { parseManifest } from "@/lib/shield/deps";
+import { takeWatchHandoff } from "@/lib/watch-handoff";
 import { EventCard } from "../inbox/EventCard";
 import { TaskView } from "../tasks/Tasks";
 import styles from "./watchers.module.css";
+
+/** What a watcher follows, in words. */
+export function watchedText(config: WatcherConfig): string {
+  if ("topic" in config) return `News on “${config.topic}”`;
+  if ("site" in config) return `The health of ${config.site} (SEO and security)`;
+  if ("packages" in config) return `${config.packages.length} packages from ${config.source}, for new advisories`;
+  return `${config.urls.join(", ")}${config.selector ? ` (only “${config.selector}”)` : ""}`;
+}
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }) : "never");
 const STATUS: Record<WatcherSummary["status"], string> = { active: "Active", paused: "Paused", failing: "Paused after failures" };
@@ -101,12 +111,19 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
   const router = useRouter();
   const params = useSearchParams();
   const initial = WATCHER_PRESETS[params.get("preset") as WatcherPreset] ?? null;
-  const [kind, setKind] = useState<WatcherKind>(initial?.kind ?? "page");
+  // From a Visibility report (?kind=site-health&site=…) or a Dependency Check (packages handed over in this tab).
+  const askedKind = params.get("kind");
+  const [handoff] = useState(() => (askedKind === "dependencies" ? takeWatchHandoff() : null));
+  const [kind, setKind] = useState<WatcherKind>(initial?.kind ?? (askedKind === "site-health" || askedKind === "dependencies" ? askedKind : "page"));
+  const [site, setSite] = useState<string>(params.get("site") ?? "");
+  const [packages, setPackages] = useState<WatchedPackage[] | null>(handoff?.packages ?? null);
+  const [source, setSource] = useState<string>(handoff?.source ?? "");
+  const [fileNote, setFileNote] = useState<string | null>(null);
   const [urls, setUrls] = useState<string>(initial?.urls ?? "");
   const [selector, setSelector] = useState("");
   const [topic, setTopic] = useState<string>(initial?.topic ?? "");
   const [name, setName] = useState<string>(initial?.name ?? "");
-  const [schedule, setSchedule] = useState<WatcherSchedule>(initial?.schedule ?? "daily");
+  const [schedule, setSchedule] = useState<WatcherSchedule>(initial?.schedule ?? (askedKind === "site-health" || askedKind === "dependencies" ? "weekly" : "daily"));
   function applyPreset(id: WatcherPreset) {
     const preset = WATCHER_PRESETS[id];
     setKind(preset.kind);
@@ -126,7 +143,11 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
     const watcher =
       kind === "news"
         ? { kind, topic, schedule, name: name || undefined }
-        : { kind, urls: urls.split(/[\s,]+/).filter(Boolean), selector: selector || undefined, schedule, name: name || undefined };
+        : kind === "site-health"
+          ? { kind, site, schedule, name: name || undefined }
+          : kind === "dependencies"
+            ? { kind, packages: packages ?? [], source, schedule, name: name || undefined }
+            : { kind, urls: urls.split(/[\s,]+/).filter(Boolean), selector: selector || undefined, schedule, name: name || undefined };
     const result = await apiSend<TaskResponse>("POST", "/tasks", { kind: "watcher", watcher });
     setBusy(false);
     if (!result.ok) {
@@ -157,7 +178,46 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
           </label>
         ))}
       </fieldset>
-      {kind === "news" ? (
+      {kind === "site-health" ? (
+        <>
+          <label className={styles.label} htmlFor="watch-site">
+            Page to keep an eye on
+          </label>
+          <input id="watch-site" className={styles.input} value={site} onChange={(event) => setSite(event.target.value)} placeholder="https://example.com" />
+          <p className={styles.note}>Each check is a Full Site Check without AI: SEO, AI crawler access and security headers. You hear about new problems and fixes.</p>
+        </>
+      ) : kind === "dependencies" ? (
+        <>
+          <label className={styles.label} htmlFor="watch-deps">
+            Open package-lock.json (exact versions) or package.json
+          </label>
+          <input
+            id="watch-deps"
+            type="file"
+            accept=".json,application/json"
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              const parsed = parseManifest(await file.text());
+              if ("error" in parsed) {
+                setPackages(null);
+                setFileNote(parsed.error);
+                return;
+              }
+              const list = parsed.dependencies.map((dependency) => ({ name: dependency.name, version: dependency.version }));
+              setPackages(list);
+              setSource(file.name);
+              setFileNote(parsed.kind === "package.json" ? "Read from package.json: versions are the lowest each range allows. A lockfile gives the exact ones." : null);
+            }}
+          />
+          <p className={styles.note} data-testid="watch-deps-count">
+            {packages ? `${packages.length} packages from ${source || "the Dependency Check"}. ` : "No packages yet. "}
+            Each check asks OSV.dev about these exact versions, without AI; only new advisories are reported.
+          </p>
+          {fileNote && <p className={styles.note}>{fileNote}</p>}
+        </>
+      ) : kind === "news" ? (
         <>
           <label className={styles.label} htmlFor="watch-topic">
             Topic
@@ -258,7 +318,7 @@ function WatcherDetail({ id, listPath }: { id: string; listPath: string }) {
       <dl className={styles.facts}>
         <div>
           <dt>Watches</dt>
-          <dd>{"topic" in watcher.config ? `News on “${watcher.config.topic}”` : watcher.config.urls.join(", ")}{"selector" in watcher.config && watcher.config.selector ? ` (only “${watcher.config.selector}”)` : ""}</dd>
+          <dd>{watchedText(watcher.config)}</dd>
         </div>
         <div>
           <dt>Status</dt>

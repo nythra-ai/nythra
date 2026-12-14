@@ -104,7 +104,7 @@ export function clearSessionCookie(c: Context<AppEnv>) {
 }
 
 /** How long the browser cookie lives without a visit (the most browsers allow); each page load renews it. */
-const BROWSER_COOKIE_SECONDS = 400 * 24 * 60 * 60;
+export const BROWSER_COOKIE_SECONDS = 400 * 24 * 60 * 60;
 
 /**
  * The browser's id: random, signed, no personal data. There are no visitor accounts, so this cookie is

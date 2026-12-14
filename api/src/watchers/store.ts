@@ -90,7 +90,10 @@ export function unsubscribeToken(secret: string, watcherId: string): Promise<str
 }
 
 export function targetsOf(config: WatcherConfig): string[] {
-  return "topic" in config ? ["news"] : config.urls;
+  if ("topic" in config) return ["news"];
+  if ("site" in config) return [config.site];
+  if ("packages" in config) return ["dependencies"];
+  return config.urls;
 }
 
 export async function activeWatcherCount(db: D1Database, owner: string): Promise<number> {

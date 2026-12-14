@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+  body { font-family: sans-serif; font-size: 16px; padding: 24px; color: #111; background: #fff; }
+  .icon { width: 18px; height: 18px; padding: 0; border: 0; background: #ddd; font-size: 12px; }
+  .toolbar { display: flex; gap: 2px; margin: 12px 0; }
+</style>
+</head>
+<body>
+  <h2>Our studio</h2>
+  <h4>Opening hours</h4>
+  <img src="/studio/photo.jpg" width="200" height="120">
+  <img src="/studio/divider.png" alt="" width="200" height="4">
+  <form>
+    <input type="email" placeholder="Your email">
+    <input type="text" name="nickname">
+    <label for="city">City</label> <input id="city" type="text">
+    <button class="icon" type="submit"><span></span></button>
+  </form>
+  <div class="toolbar"><button class="icon" type="button" aria-label="Bold">B</button><button class="icon" type="button" aria-label="Italic">I</button></div>
+  <p>We make cups. <a href="/about">read more</a></p>
+  <a href="/shop" tabindex="3">Shop</a>
+  <iframe src="about:blank" width="200" height="100"></iframe>
+  <video src="/studio/film.mp4" autoplay width="200"></video>
+</body>
+</html>

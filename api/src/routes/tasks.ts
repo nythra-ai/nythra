@@ -15,6 +15,7 @@ import { applyPlanEdit, estimatePlan, isSmallTask, summarizePlan } from "../task
 import type { Plan, PlannedStep, TaskInput, Turn } from "../tasks/plan";
 import { cleanQuestion, estimateResearch, proposeSubQuestions, researchSteps } from "../research/plan";
 import { parseWatcherRequest } from "../watchers/config";
+import type { WatcherDraft } from "../watchers/config";
 import { watcherEstimate, watcherSources, watcherSteps } from "../watchers/setup";
 import { activeWatcherCount } from "../watchers/store";
 import type { ResearchInput, SubQuestion } from "../research/plan";
@@ -301,7 +302,7 @@ async function createWatcher(c: Context<AppEnv>, who: { owner: string; userId: s
         JSON.stringify({ draft }),
         JSON.stringify(watcherSources(draft)),
         JSON.stringify(prefs.permissions),
-        JSON.stringify(watcherEstimate()),
+        JSON.stringify(watcherEstimate(draft)),
         // Change emails are on unless the person turned task emails off.
         0,
         now,
@@ -390,7 +391,7 @@ tasks.patch("/tasks/:id", async (c) => {
       task.kind === "research"
         ? estimateResearch(edited, (JSON.parse(task.estimate) as { planCostUsd?: number }).planCostUsd ?? 0)
         : task.kind === "watcher"
-          ? watcherEstimate()
+          ? watcherEstimate((parseInput(task) as unknown as { draft?: WatcherDraft }).draft)
           : estimatePlan(edited, parseInput(task) as TaskInput);
     statements.push(
       db.prepare("DELETE FROM task_steps WHERE task_id = ?1").bind(task.id),

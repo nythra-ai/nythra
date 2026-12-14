@@ -10,6 +10,7 @@ import type { PlannedStep } from "../tasks/plan";
 import { parseInput } from "../tasks/store";
 import type { WatcherDraft } from "./config";
 import { SCHEDULE_MS } from "./config";
+import { advisoriesSnapshot, healthSnapshot } from "./health";
 import { normalizeSnapshot } from "./normalize";
 import { targetsOf } from "./store";
 
@@ -39,6 +40,31 @@ export function watcherSteps(draft: WatcherDraft): PlannedStep[] {
       instruction: null,
       ref: 0,
     });
+  } else if ("site" in draft.config) {
+    const url = draft.config.site;
+    const host = new URL(url).hostname;
+    steps.push({
+      title: `Take a first health check of ${host}`,
+      detail: `Runs a Full Site Check of ${url} (SEO, AI crawler access and security headers, after checking robots.txt and your site permissions). Later checks report what newly went wrong and what got fixed.`,
+      action: "watch-health",
+      resources: [{ kind: "site", url, host }],
+      usesAi: false,
+      optional: false,
+      instruction: null,
+      ref: 0,
+    });
+  } else if ("packages" in draft.config) {
+    const count = draft.config.packages.length;
+    steps.push({
+      title: `Look up today's advisories for ${count} package${count === 1 ? "" : "s"}`,
+      detail: `Asks OSV.dev which known vulnerabilities affect these exact versions (from ${draft.config.source}). Later checks report only new advisories.`,
+      action: "watch-deps",
+      resources: [],
+      usesAi: false,
+      optional: false,
+      instruction: null,
+      ref: 0,
+    });
   } else {
     draft.config.urls.forEach((url, index) => {
       const host = new URL(url).hostname;
@@ -56,7 +82,10 @@ export function watcherSteps(draft: WatcherDraft): PlannedStep[] {
   }
   steps.push({
     title: "Start watching",
-    detail: `Checks ${draft.schedule === "daily" ? "every day" : "every week"}. When something meaningful changes, Nythra summarizes the change, adds it to your inbox and emails you.`,
+    detail:
+      "urls" in draft.config || "topic" in draft.config
+        ? `Checks ${draft.schedule === "daily" ? "every day" : "every week"}. When something meaningful changes, Nythra summarizes the change and adds it to your inbox.`
+        : `Checks ${draft.schedule === "daily" ? "every day" : "every week"}, without any AI. When something changes, the new and fixed items go to your inbox.`,
     action: "watch-activate",
     resources: [],
     usesAi: false,
@@ -67,17 +96,19 @@ export function watcherSteps(draft: WatcherDraft): PlannedStep[] {
   return steps;
 }
 
-/** Setup costs nothing; a later check costs an AI summary only when something changed. */
-export function watcherEstimate(): TaskEstimate {
+/** Setup costs nothing; a later check costs an AI summary only when something changed (and never for health or dependency watchers). */
+export function watcherEstimate(draft?: WatcherDraft): TaskEstimate {
+  if (draft && ("site" in draft.config || "packages" in draft.config)) return { aiCalls: 0, costUsd: 0, maxCostUsd: 0, quota: 1, perCheckUsd: 0 };
   const model = MODELS.default;
   const perCheck = (1300 * model.inputPerMillion + SUMMARY_TOKENS * model.outputPerMillion) / 1_000_000;
   return { aiCalls: 0, costUsd: 0, maxCostUsd: 0, quota: 1, perCheckUsd: Math.round(perCheck * 10000) / 10000 };
 }
 
 export function watcherSources(draft: WatcherDraft): TaskResource[] {
-  return "topic" in draft.config
-    ? [{ kind: "web", query: draft.config.topic }]
-    : draft.config.urls.map((url) => ({ kind: "site" as const, url, host: new URL(url).hostname }));
+  if ("topic" in draft.config) return [{ kind: "web", query: draft.config.topic }];
+  if ("site" in draft.config) return [{ kind: "site", url: draft.config.site, host: new URL(draft.config.site).hostname }];
+  if ("packages" in draft.config) return [];
+  return draft.config.urls.map((url) => ({ kind: "site" as const, url, host: new URL(url).hostname }));
 }
 
 export function testHostsOf(context: ResearchStepContext): string[] {
@@ -115,6 +146,39 @@ export async function watcherSetupStep(context: ResearchStepContext): Promise<St
       output: JSON.stringify(snapshot),
       summary: `First snapshot of “${page.title}” (${content.length.toLocaleString("en-US")} characters).`,
       trail: [{ kind: "read", url: page.finalUrl, title: page.title, chars: content.length }],
+      ...NO_COST,
+    };
+  }
+
+  if (row.action === "watch-health") {
+    if (!("site" in draft.config)) return { kind: "failed", error: "This step has no address.", ...NO_COST };
+    const url = draft.config.site;
+    const result = await healthSnapshot(url, { db: ctx.env.DB, permissions, testHosts: testHostsOf(context), origin: config.primaryOrigin });
+    if ("error" in result) {
+      const trail: TrailEntry[] = [{ kind: "rejected", url, reason: result.error }];
+      if (/robots\.txt|permissions|public web address/i.test(result.error)) return { kind: "blocked", error: `${result.error} The watcher was not created.`, trail };
+      return { kind: "failed", error: result.error, trail, ...NO_COST };
+    }
+    const problems = result.content.split("\n").filter((line) => !/ grade [A-F]$/.test(line)).length;
+    const snapshot: Snapshot = { target: url, content: result.content, hash: await sha256Hex(result.content), title: result.title };
+    return {
+      kind: "done",
+      output: JSON.stringify(snapshot),
+      summary: `First health check: ${result.content.split("\n").filter((line) => / grade [A-F]$/.test(line)).join(", ")}; ${problems} problem${problems === 1 ? "" : "s"} noted.`,
+      trail: [{ kind: "read", url, title: result.title, chars: result.content.length }],
+      ...NO_COST,
+    };
+  }
+
+  if (row.action === "watch-deps") {
+    if (!("packages" in draft.config)) return { kind: "failed", error: "This step has no packages.", ...NO_COST };
+    const result = await advisoriesSnapshot(draft.config.packages);
+    if ("error" in result) return { kind: "failed", error: result.error, ...NO_COST };
+    const snapshot: Snapshot = { target: "dependencies", content: result.content, hash: await sha256Hex(result.content), title: draft.config.source };
+    return {
+      kind: "done",
+      output: JSON.stringify(snapshot),
+      summary: `${result.count} known advisor${result.count === 1 ? "y" : "ies"} today for ${draft.config.packages.length} packages; later checks report only new ones.`,
       ...NO_COST,
     };
   }

@@ -15,7 +15,11 @@ export type ShieldCheckKind =
   | "quantum-tls"
   | "quantum-ssh"
   | "quantum-code"
-  | "quantum-wallet";
+  | "quantum-wallet"
+  | "mcp-config"
+  | "mcp-tools"
+  | "mcp-remote"
+  | "accessibility";
 
 export type Reference = { label: string; url: string };
 
@@ -141,6 +145,30 @@ export const REFS = {
   nginxEcdhCurve: { label: "nginx: ssl_ecdh_curve", url: "https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ecdh_curve" },
   openssh99: { label: "OpenSSH 9.9 release notes (mlkem768x25519-sha256)", url: "https://www.openssh.org/txt/release-9.9" },
   openssh10: { label: "OpenSSH 10.0 release notes (ML-KEM hybrid by default)", url: "https://www.openssh.org/txt/release-10.0" },
+  mcpTools: { label: "MCP specification: Tools", url: "https://modelcontextprotocol.io/specification/2026-07-28/server/tools" },
+  mcpSecurity: { label: "MCP: Security Best Practices", url: "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices" },
+  mcpTransport: { label: "MCP specification: Streamable HTTP", url: "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http" },
+  ...Object.fromEntries(
+    (
+      [
+        ["wcagNonText", "1.1.1 Non-text Content", "non-text-content"],
+        ["wcagInfo", "1.3.1 Info and Relationships", "info-and-relationships"],
+        ["wcagAudio", "1.4.2 Audio Control", "audio-control"],
+        ["wcagResize", "1.4.4 Resize Text", "resize-text"],
+        ["wcagTitled", "2.4.2 Page Titled", "page-titled"],
+        ["wcagFocusOrder", "2.4.3 Focus Order", "focus-order"],
+        ["wcagLinkPurpose", "2.4.4 Link Purpose (In Context)", "link-purpose-in-context"],
+        ["wcagHeadings", "2.4.6 Headings and Labels", "headings-and-labels"],
+        ["wcagTarget", "2.5.8 Target Size (Minimum)", "target-size-minimum"],
+        ["wcagLanguage", "3.1.1 Language of Page", "language-of-page"],
+        ["wcagName", "4.1.2 Name, Role, Value", "name-role-value"],
+      ] as const
+    ).map(([key, label, slug]) => [key, { label: `WCAG 2.2 SC ${label}`, url: `https://www.w3.org/WAI/WCAG22/Understanding/${slug}` }]),
+  ) as Record<
+    "wcagNonText" | "wcagInfo" | "wcagAudio" | "wcagResize" | "wcagTitled" | "wcagFocusOrder" | "wcagLinkPurpose" | "wcagHeadings" | "wcagTarget" | "wcagLanguage" | "wcagName",
+    Reference
+  >,
+  llmExcessiveAgency: { label: "OWASP Top 10 for LLM Applications LLM06:2025 Excessive Agency", url: "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/" },
 } satisfies Record<string, Reference>;
 
 /** Hides a secret, keeping just enough to recognize it ("ghp_…7Qx"). Secrets are never shown whole. */
