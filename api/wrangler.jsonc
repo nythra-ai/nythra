@@ -3,6 +3,9 @@
   "name": "nythra",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // Outgoing fetches go out to the public internet like any visitor's request. Without this, a fetch to
+  // nythra.run itself (a Shield or Visibility check of this site) goes to a missing origin and gets a 522.
+  "compatibility_flags": ["global_fetch_strictly_public"],
   // The site lives on its own domain only: no second copy on workers.dev or preview URLs.
   // docs.nythra.run and www.nythra.run are served by wrangler.docs.jsonc.
   "routes": [{ "pattern": "nythra.run", "custom_domain": true }],

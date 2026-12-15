@@ -3,7 +3,7 @@ import type { ShieldReport, TaskPermissions } from "@nythra/shared";
 import { withDeadline } from "../lib/deadline";
 import { openableUrl } from "../research/fetch-page";
 import type { Analysis, Hop, Visit } from "./analyze";
-import { analyzeEmailDns, analyzeSecurityTxt, analyzeVisit } from "./analyze";
+import { analyzeEmailDns, analyzeSecurityTxt, analyzeVisit, dmarcDomains } from "./analyze";
 
 /**
  * Site Check: visits a page the way a browser does (one GET, following redirects), reads public
@@ -128,13 +128,16 @@ export async function securityReport(first: Visit, options: VisitOptions): Promi
   if (/^[\d.]+$/.test(host) || options.testHosts.includes(parsed.host)) {
     result.notes.push("Email records (SPF, DMARC, DKIM) need a domain name, so they were not checked for this address.");
   } else {
-    const [spf, dmarc, ...dkim] = await Promise.all([
+    const dmarcAt = dmarcDomains(host);
+    const [spf, dkim, dmarcs] = await Promise.all([
       txtRecords(host),
-      txtRecords(`_dmarc.${host}`),
-      ...DKIM_SELECTORS.map((selector) => txtRecords(`${selector}._domainkey.${host}`)),
+      Promise.all(DKIM_SELECTORS.map((selector) => txtRecords(`${selector}._domainkey.${host}`))),
+      Promise.all(dmarcAt.map((name) => txtRecords(`_dmarc.${name}`))),
     ]);
     const found = DKIM_SELECTORS.filter((_, index) => dkim[index]!.some((record) => /v=DKIM1|k=rsa|p=/i.test(record)));
-    merge(result, analyzeEmailDns(host, spf, dmarc, found));
+    // The nearest DMARC record wins: the host's own, else its parent's.
+    const at = dmarcs.findIndex((records) => records.some((record) => /^v=DMARC1\b/i.test(record)));
+    merge(result, analyzeEmailDns(host, spf, at < 0 ? [] : dmarcs[at]!, found, at < 0 ? host : dmarcAt[at]!));
   }
 
   // security.txt lives at a standard address (RFC 9116); that is the only extra path read.

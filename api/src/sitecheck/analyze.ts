@@ -238,8 +238,22 @@ export function analyzeVisit(visit: Visit, httpProbe: Hop[] | null): Analysis {
   return { findings, passed, notes };
 }
 
-/** SPF, DMARC and DKIM from public DNS records. */
-export function analyzeEmailDns(domain: string, spfRecords: string[], dmarcRecords: string[], dkimSelectors: string[]): Analysis {
+/**
+ * Where a receiver looks for the DMARC policy of a host: the host itself, then its parent domains (RFC 7489 6.6.3
+ * falls back to the organizational domain). Without a public suffix list, every parent with at least two labels.
+ */
+export function dmarcDomains(host: string): string[] {
+  const labels = host.toLowerCase().replace(/\.$/, "").split(".");
+  const out: string[] = [];
+  for (let i = 0; i <= labels.length - 2; i++) out.push(labels.slice(i).join("."));
+  return out;
+}
+
+/**
+ * SPF, DMARC and DKIM from public DNS records. dmarcFrom: the domain whose _dmarc record was found, when it is a
+ * parent of `domain` (then the parent's sp= policy, or else its p=, is the one that applies).
+ */
+export function analyzeEmailDns(domain: string, spfRecords: string[], dmarcRecords: string[], dkimSelectors: string[], dmarcFrom = domain): Analysis {
   const findings: Finding[] = [];
   const passed: string[] = [];
   const notes: string[] = [];
@@ -287,17 +301,21 @@ export function analyzeEmailDns(domain: string, spfRecords: string[], dmarcRecor
   } else passed.push(`SPF is published: ${spf[0]}`);
 
   const dmarc = dmarcRecords.find((record) => /^v=DMARC1\b/i.test(record));
+  const inherited = dmarcFrom !== domain;
+  // For a subdomain covered by its parent's record, the sp= tag (if any) is the policy that applies.
+  const policy = dmarc && inherited && /\bsp\s*=\s*(\w+)/i.test(dmarc) ? dmarc.match(/\bsp\s*=\s*(\w+)/i)![1]! : dmarc?.match(/\bp\s*=\s*(\w+)/i)?.[1];
+  const parents = dmarcDomains(domain).slice(1);
   if (!dmarc) {
     findings.push({
       id: "dmarc-missing",
       title: "No DMARC record",
       severity: "medium",
-      evidence: `No TXT record starting with v=DMARC1 on _dmarc.${domain}.`,
+      evidence: `No TXT record starting with v=DMARC1 on ${[domain, ...parents].map((name) => `_dmarc.${name}`).join(" or ")}.`,
       impact: "Receivers are not told what to do with mail that fails SPF and DKIM, so spoofed mail is often delivered.",
       fix: `Publish a TXT record on _dmarc.${domain}, starting with "v=DMARC1; p=none; rua=mailto:…" to collect reports, then move to p=quarantine or p=reject.`,
       refs: [REFS.dmarc, REFS.cwe290, REFS.phishing],
     });
-  } else if (/\bp\s*=\s*none\b/i.test(dmarc)) {
+  } else if (!policy || /^none$/i.test(policy)) {
     findings.push({
       id: "dmarc-none",
       title: "DMARC only monitors (p=none)",
@@ -307,7 +325,7 @@ export function analyzeEmailDns(domain: string, spfRecords: string[], dmarcRecor
       fix: "After checking the reports, move to p=quarantine, then p=reject.",
       refs: [REFS.dmarc, REFS.cwe290],
     });
-  } else passed.push(`DMARC is enforced: ${dmarc}`);
+  } else passed.push(inherited ? `DMARC is enforced by the record on _dmarc.${dmarcFrom}: ${dmarc}` : `DMARC is enforced: ${dmarc}`);
 
   if (dkimSelectors.length) passed.push(`DKIM keys found for: ${dkimSelectors.join(", ")}.`);
   else notes.push("No DKIM key was found under common selector names. Your provider may use a different name; check its settings.");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GRADE_RULES, buildReport, injectionReport, maskSecret, scoreOf, shieldText } from "@nythra/shared";
 import type { Finding } from "@nythra/shared";
-import { analyzeEmailDns, analyzeSecurityTxt, analyzeVisit } from "../src/sitecheck/analyze";
+import { analyzeEmailDns, analyzeSecurityTxt, analyzeVisit, dmarcDomains } from "../src/sitecheck/analyze";
 import type { Visit } from "../src/sitecheck/analyze";
 
 const finding = (severity: Finding["severity"]): Finding => ({ id: severity, title: "", severity, evidence: "", impact: "", fix: "", refs: [] });
@@ -102,6 +102,22 @@ describe("site analysis", () => {
     expect(ids(analyzeEmailDns("example.org", ["v=spf1 +all"], ["v=DMARC1; p=none"], []).findings)).toEqual(["dmarc-none", "spf-pass-all"]);
     expect(ids(analyzeEmailDns("example.org", ["v=spf1 -all", "v=spf1 ~all"], ["v=DMARC1; p=quarantine"], []).findings)).toEqual(["spf-multiple"]);
     expect(analyzeEmailDns("example.org", ["v=spf1 -all"], ["v=DMARC1; p=reject"], []).notes[0]).toContain("No DKIM key");
+  });
+
+  it("a subdomain without its own DMARC record is covered by its parent's (sp= first, then p=)", () => {
+    expect(dmarcDomains("docs.nythra.run")).toEqual(["docs.nythra.run", "nythra.run"]);
+    expect(dmarcDomains("a.b.example.org.")).toEqual(["a.b.example.org", "b.example.org", "example.org"]);
+    expect(dmarcDomains("example.org")).toEqual(["example.org"]);
+    const covered = analyzeEmailDns("docs.example.org", ["v=spf1 -all"], ["v=DMARC1; p=reject; sp=reject"], [], "example.org");
+    expect(covered.findings).toEqual([]);
+    expect(covered.passed).toContain("DMARC is enforced by the record on _dmarc.example.org: v=DMARC1; p=reject; sp=reject");
+    expect(ids(analyzeEmailDns("docs.example.org", ["v=spf1 -all"], ["v=DMARC1; p=reject; sp=none"], [], "example.org").findings)).toEqual(["dmarc-none"]);
+    expect(analyzeEmailDns("docs.example.org", ["v=spf1 -all"], ["v=DMARC1; p=quarantine"], [], "example.org").findings).toEqual([]);
+    // Its own record keeps p= even when sp= says otherwise.
+    expect(analyzeEmailDns("example.org", ["v=spf1 -all"], ["v=DMARC1; p=reject; sp=none"], []).findings).toEqual([]);
+    expect(analyzeEmailDns("docs.example.org", [], [], []).findings.find((f) => f.id === "dmarc-missing")!.evidence).toBe(
+      "No TXT record starting with v=DMARC1 on _dmarc.docs.example.org or _dmarc.example.org.",
+    );
   });
 
   it("checks security.txt", () => {
