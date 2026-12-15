@@ -77,6 +77,10 @@ const COMMON = [
   "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()",
   "X-Frame-Options: DENY",
   "Cross-Origin-Opener-Policy: same-origin",
+  // no-transform: Cloudflare must not change the pages on the way out. On a custom domain it otherwise
+  // inserts its analytics beacon, a third-party script the CSP blocks and the Privacy page does not list.
+  "! Cache-Control",
+  "Cache-Control: public, max-age=0, must-revalidate, no-transform",
 ];
 
 const pages = htmlFiles(OUT).map((file) => {
@@ -90,7 +94,7 @@ const pages = htmlFiles(OUT).map((file) => {
 const rules = [
   ["/*", COMMON],
   // Built files never change under the same name.
-  ["/_next/static/*", ["! Cache-Control", "Cache-Control: public, max-age=31536000, immutable"]],
+  ["/_next/static/*", ["! Cache-Control", "Cache-Control: public, max-age=31536000, immutable, no-transform"]],
   ...pages.filter((page) => page.route !== "/404" && page.route !== "/_not-found").map((page) => [page.route, [`Content-Security-Policy: ${page.csp}`]]),
 ];
 
