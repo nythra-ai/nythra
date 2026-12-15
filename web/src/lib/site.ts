@@ -30,5 +30,7 @@ export function fromDocs(path: string): string {
 }
 
 export const SITE_NAME = "Nythra";
+/** The public source code. */
+export const SOURCE_URL = "https://github.com/nythra-ai/nythra";
 export const SITE_DESCRIPTION =
   "Nythra is an AI agent that does the work: research with sources, your files read in your browser, watchers on the web and checks on what you build.";

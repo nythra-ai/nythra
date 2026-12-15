@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { docsHref, fromDocs } from "@/lib/site";
+import { docsHref, fromDocs, SOURCE_URL } from "@/lib/site";
 import { NythraMark } from "./NythraMark";
 import { WORKSPACES } from "./scene/stage";
 import styles from "./SiteFooter.module.css";
 
 /**
  * The foot of every public page (and of the landing, under its last scene): Product, Resources and Legal.
- * Every link goes to a page that exists; there are no social links until real accounts exist.
+ * Every link goes to a page that exists, plus the public source code on GitHub (no social links until real accounts exist).
  * onDocs: on the Docs, which may be on a host of their own, so links to the rest of the site are absolute.
  */
 export function SiteFooter({ variant = "page", onDocs = false }: { variant?: "landing" | "page"; onDocs?: boolean }) {
@@ -29,6 +29,7 @@ export function SiteFooter({ variant = "page", onDocs = false }: { variant?: "la
         { label: "Status", href: "/status" },
         { label: "NythraBot", href: "/bot" },
         { label: "llms.txt", href: "/llms.txt", hash: true },
+        { label: "GitHub", href: SOURCE_URL, hash: true },
       ],
     },
     {

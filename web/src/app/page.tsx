@@ -21,7 +21,7 @@ import {
   WORKSPACES,
 } from "@/components/scene/stage";
 import { SCENE_CHECK } from "@/lib/scene-check";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_URL } from "@/lib/site";
 import styles from "./page.module.css";
 
 /** Structured data for search engines and AI crawlers. */
@@ -45,6 +45,7 @@ const JSON_LD = {
       applicationCategory: "BusinessApplication",
       operatingSystem: "Any (web browser)",
       featureList: WORKSPACES.map((ws) => `${ws.name}: ${ws.line}`),
+      sameAs: [SOURCE_URL],
     },
   ],
 };

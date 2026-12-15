@@ -141,11 +141,12 @@ test("the footer: every link opens a real page", async ({ page, request }) => {
   for (const title of ["Product", "Resources", "Legal"]) await expect(footer.getByRole("navigation", { name: title })).toBeVisible();
   const hrefs = await footer.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
   expect(hrefs).toEqual(expect.arrayContaining(["/privacy", "/terms", "/report", "/docs", "/limitations", "/status", "/bot", "/llms.txt", "/app/chat"]));
-  for (const href of hrefs.filter((item) => !item.includes("#"))) {
+  for (const href of hrefs.filter((item) => item.startsWith("/") && !item.includes("#"))) {
     expect((await request.get(href)).status(), href).toBe(200);
   }
-  // No social links until real accounts exist.
-  expect(hrefs.some((href) => /twitter|x\.com|github\.com/.test(href))).toBe(false);
+  // The public source code; no social links until real accounts exist.
+  await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/nythra-ai/nythra");
+  expect(hrefs.some((href) => /twitter|x\.com/.test(href))).toBe(false);
   // The landing ends with the same footer, under its last scene.
   await page.goto("/");
   await expect(page.getByTestId("site-footer").getByRole("link", { name: "Report a problem" })).toHaveAttribute("href", "/report");
