@@ -3,6 +3,11 @@
   "name": "nythra",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // The site lives on its own domain only: no second copy on workers.dev or preview URLs.
+  // docs.nythra.run and www.nythra.run are answered by wrangler.redirects.jsonc.
+  "routes": [{ "pattern": "nythra.run", "custom_domain": true }],
+  "workers_dev": true, // TEMPORARY until nythra.run is active, then false
+  "preview_urls": false,
   // One Worker serves both the static web build and the API, on the same origin.
   "assets": {
     "directory": "../web/out",
@@ -27,8 +32,8 @@
     "APP_VERSION": "0.2.0",
     "ENVIRONMENT": "production",
     // Comma-separated; the first one is the public address (used for the Google redirect).
-    // Temporary public address until the domain is chosen; local dev and e2e override it.
-    "APP_ORIGIN": "https://nythra.autora.workers.dev",
+    // Local dev and e2e override it.
+    "APP_ORIGIN": "https://nythra.run,https://nythra.autora.workers.dev",
     "TURNSTILE_SITE_KEY": "",
     "EMAIL_FROM": "Nythra <onboarding@resend.dev>",
     "GOOGLE_CLIENT_ID": "",
