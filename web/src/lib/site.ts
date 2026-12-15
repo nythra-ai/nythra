@@ -3,7 +3,31 @@
  * SITE_URL; set it before deploying or metadata, sitemap and robots will point
  * at localhost.
  */
-export const SITE_URL = (process.env.SITE_URL ?? "http://localhost:3210").replace(/\/$/, "");
+export const SITE_URL = (process.env.SITE_URL || "http://localhost:3210").replace(/\/$/, "");
+
+/**
+ * Where the Docs live. With DOCS_URL set (production: https://docs.nythra.run) they have a host of
+ * their own, served from this same build by the docs Worker (api/src/docs-site.ts); links to them are
+ * absolute, and links from them to the rest of the site go to SITE_URL. Without it (development, e2e)
+ * they are this site's /docs pages.
+ */
+export const DOCS_URL = (process.env.DOCS_URL || "").replace(/\/$/, "");
+
+/** A link to a Docs page ("" = the first page). */
+export function docsHref(slug = ""): string {
+  if (DOCS_URL) return `${DOCS_URL}/${slug}`;
+  return slug ? `/docs/${slug}` : "/docs";
+}
+
+/** The full address of a Docs page, for canonical links, the sitemap and llms.txt. */
+export function docsUrl(slug = ""): string {
+  return DOCS_URL ? docsHref(slug) : `${SITE_URL}${docsHref(slug)}`;
+}
+
+/** A link from a Docs page to another page of the site (absolute when the Docs are on their own host). */
+export function fromDocs(path: string): string {
+  return DOCS_URL ? `${SITE_URL}${path}` : path;
+}
 
 export const SITE_NAME = "Nythra";
 export const SITE_DESCRIPTION =

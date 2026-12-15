@@ -1,0 +1,23 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // docs.nythra.run: the Docs at addresses of their own, from the same static build as the main site.
+  // www.nythra.run: sent to the same path on https://nythra.run. See src/docs-site.ts.
+  // Deploy after the main Worker, from the same build: npx wrangler deploy -c wrangler.docs.jsonc
+  "name": "nythra-docs",
+  "main": "src/docs-site.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../web/out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Every request goes through the code, which maps docs.nythra.run/<page> to the build's /docs/<page>.
+    "run_worker_first": true
+  },
+  "routes": [
+    { "pattern": "docs.nythra.run", "custom_domain": true },
+    { "pattern": "www.nythra.run", "custom_domain": true }
+  ],
+  "vars": { "SITE_ORIGIN": "https://nythra.run" }
+}

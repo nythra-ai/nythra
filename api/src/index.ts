@@ -28,6 +28,7 @@ import { cleanUp, isHousekeepingRun } from "./tasks/cleanup";
 import { dispatchDue } from "./watchers/workflow";
 import { watchers } from "./routes/watchers";
 import { trade } from "./routes/trade";
+import { docsAddress } from "./docs-site";
 
 export { TaskWorkflow } from "./tasks/workflow";
 export { WatchWorkflow } from "./watchers/workflow";
@@ -135,8 +136,13 @@ api.onError((error, c) => {
 
 export default {
   fetch(request, env, ctx) {
-    // Only /api/* and /s/* reach the Worker (run_worker_first); everything else is a static file.
+    // Only /api/*, /s/* and /docs reach the Worker (run_worker_first); everything else is a static file.
     const url = new URL(request.url);
+    if (url.pathname === "/docs" || url.pathname.startsWith("/docs/")) {
+      // The Docs live on their own host in production; elsewhere they are this build's /docs pages.
+      if (!env.DOCS_ORIGIN) return env.ASSETS.fetch(request);
+      return new Response(null, { status: 301, headers: { Location: docsAddress(url.pathname, url.search, env.DOCS_ORIGIN), "Cache-Control": "public, max-age=86400" } });
+    }
     if (url.pathname.startsWith("/s/") && (request.method === "GET" || request.method === "HEAD")) {
       const config = readConfig(env);
       return sharePage(request, env, config.sessionSecret, config.primaryOrigin ?? url.origin);

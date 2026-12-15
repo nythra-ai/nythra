@@ -51,6 +51,8 @@ export type Vars = {
   APP_VERSION: string;
   ENVIRONMENT?: string;
   APP_ORIGIN?: string;
+  /** Where the Docs live when they have a host of their own (https://docs.nythra.run); empty = /docs here. */
+  DOCS_ORIGIN?: string;
   TURNSTILE_SITE_KEY?: string;
   EMAIL_FROM?: string;
   GOOGLE_CLIENT_ID?: string;

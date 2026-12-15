@@ -2,9 +2,10 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { DOCS, type DocBlock, type DocPage } from "@/content/docs";
+import { docsHref, fromDocs } from "@/lib/site";
 import styles from "./docs.module.css";
 
-const href = (doc: DocPage) => (doc.slug ? `/docs/${doc.slug}` : "/docs");
+const href = (doc: DocPage) => docsHref(doc.slug);
 const GROUPS: DocPage["group"][] = ["Start", "Workspaces", "Your data"];
 
 function Block({ block }: { block: DocBlock }) {
@@ -34,7 +35,7 @@ export function DocView({ doc }: { doc: DocPage }) {
   const next = DOCS[index + 1];
   return (
     <>
-      <SiteHeader />
+      <SiteHeader onDocs />
       <div className={styles.layout}>
         <nav className={styles.sidebar} aria-label="Docs">
           {GROUPS.map((group) => (
@@ -65,7 +66,7 @@ export function DocView({ doc }: { doc: DocPage }) {
           ))}
           {doc.app && (
             <p className={styles.app}>
-              <Link href={doc.app.href} className={styles.appLink}>
+              <Link href={fromDocs(doc.app.href)} className={styles.appLink}>
                 {doc.app.label}
               </Link>
             </p>
@@ -76,7 +77,7 @@ export function DocView({ doc }: { doc: DocPage }) {
           </nav>
         </main>
       </div>
-      <SiteFooter />
+      <SiteFooter onDocs />
     </>
   );
 }

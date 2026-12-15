@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { featureBySlug } from "@/content/features";
 import { SCENE_CHECK } from "@/lib/scene-check";
+import { docsHref } from "@/lib/site";
 import styles from "../features.module.css";
 
 export const dynamicParams = false;
@@ -55,7 +56,7 @@ export default async function FeaturePage({ params }: PageProps<"/features/[slug
               <a href="#try" className={styles.primary} data-testid="feature-try">
                 Try {ws.name}
               </a>
-              <Link href={`/docs/${slug}`} className={styles.secondary}>
+              <Link href={docsHref(slug)} className={styles.secondary}>
                 Read the docs
               </Link>
             </div>
@@ -142,7 +143,7 @@ export default async function FeaturePage({ params }: PageProps<"/features/[slug
             <Link href={ws.appPath} className={styles.secondary}>
               Open the full app
             </Link>
-            <Link href={`/docs/${slug}`} className={styles.secondary}>
+            <Link href={docsHref(slug)} className={styles.secondary}>
               Read the docs
             </Link>
           </div>

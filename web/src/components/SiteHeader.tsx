@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { docsHref, fromDocs } from "@/lib/site";
 import { NythraMark } from "./NythraMark";
 import styles from "./SiteHeader.module.css";
 
@@ -9,7 +10,7 @@ const LINKS = [
   { label: "Features", hash: "#features" },
   { label: "How it works", hash: "#how-it-works" },
   { label: "Privacy", hash: "#privacy" },
-  { label: "Docs", href: "/docs" },
+  { label: "Docs", href: "docs" },
   { label: "Status", href: "/status" },
   { label: "Limits", href: "/limitations" },
 ] as const;
@@ -19,8 +20,9 @@ const LINKS = [
  * and Open app on the right. On narrow screens the links fold into a menu.
  * "overlay" floats over the landing's 3D scene (in-page links glide through the scenes);
  * "page" sits at the top of ordinary pages (section links go back to the landing).
+ * onDocs: on the Docs, which may be on a host of their own, so links to the rest of the site are absolute.
  */
-export function SiteHeader({ variant = "page" }: { variant?: "overlay" | "page" }) {
+export function SiteHeader({ variant = "page", onDocs = false }: { variant?: "overlay" | "page"; onDocs?: boolean }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -30,7 +32,11 @@ export function SiteHeader({ variant = "page" }: { variant?: "overlay" | "page" 
     return () => window.removeEventListener("keydown", close);
   }, [open]);
 
-  const href = (link: (typeof LINKS)[number]) => ("hash" in link ? (variant === "overlay" ? link.hash : `/${link.hash}`) : link.href);
+  const site = (path: string) => (onDocs ? fromDocs(path) : path);
+  const href = (link: (typeof LINKS)[number]) => {
+    if ("hash" in link) return variant === "overlay" ? link.hash : site(`/${link.hash}`);
+    return link.href === "docs" ? docsHref() : site(link.href);
+  };
   const items = LINKS.map((link) =>
     "hash" in link ? (
       <a key={link.label} href={href(link)} className={styles.link} onClick={() => setOpen(false)}>
@@ -45,7 +51,7 @@ export function SiteHeader({ variant = "page" }: { variant?: "overlay" | "page" 
 
   return (
     <header className={variant === "overlay" ? styles.overlay : styles.page}>
-      <Link href="/" className={styles.home} aria-label="Nythra home">
+      <Link href={site("/")} className={styles.home} aria-label="Nythra home">
         <span className={styles.brand}>
           <NythraMark id={`header-mark-${variant}`} className={styles.mark} />
         </span>
@@ -67,7 +73,7 @@ export function SiteHeader({ variant = "page" }: { variant?: "overlay" | "page" 
         >
           <span className={open ? styles.menuIconOpen : styles.menuIcon} aria-hidden="true" />
         </button>
-        <Link href="/app/chat" className={styles.cta}>
+        <Link href={site("/app/chat")} className={styles.cta}>
           Open app <span aria-hidden="true">↗</span>
         </Link>
       </div>

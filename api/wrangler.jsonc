@@ -4,7 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   // The site lives on its own domain only: no second copy on workers.dev or preview URLs.
-  // docs.nythra.run and www.nythra.run are answered by wrangler.redirects.jsonc.
+  // docs.nythra.run and www.nythra.run are served by wrangler.docs.jsonc.
   "routes": [{ "pattern": "nythra.run", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
@@ -13,7 +13,7 @@
     "directory": "../web/out",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/s/*"]
+    "run_worker_first": ["/api/*", "/s/*", "/docs", "/docs/*"]
   },
   "d1_databases": [
     {
@@ -34,6 +34,9 @@
     // Comma-separated; the first one is the public address (used for the Google redirect).
     // Local dev and e2e override it.
     "APP_ORIGIN": "https://nythra.run",
+    // The Docs have a host of their own: /docs/<page> here is sent to <DOCS_ORIGIN>/<page>. Empty = the
+    // /docs pages are served here (local dev and e2e). The web build must use the same value as DOCS_URL.
+    "DOCS_ORIGIN": "https://docs.nythra.run",
     "TURNSTILE_SITE_KEY": "",
     "EMAIL_FROM": "Nythra <onboarding@resend.dev>",
     "GOOGLE_CLIENT_ID": "",

@@ -10,7 +10,7 @@ import {
   WORKSPACES,
 } from "@/components/scene/stage";
 import { DOCS } from "@/content/docs";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { docsUrl, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 /** A plain summary of the site for language models (llmstxt.org), built from the page copy. */
 export function GET() {
@@ -46,8 +46,8 @@ export function GET() {
     "## Links",
     "",
     `- [Home](${SITE_URL}/)`,
-    `- [Docs](${SITE_URL}/docs): how to use each workspace`,
-    ...DOCS.filter((doc) => doc.slug).map((doc) => `- [${doc.title}](${SITE_URL}/docs/${doc.slug}): ${doc.description}`),
+    `- [Docs](${docsUrl()}): how to use each workspace`,
+    ...DOCS.filter((doc) => doc.slug).map((doc) => `- [${doc.title}](${docsUrl(doc.slug)}): ${doc.description}`),
     `- [Limitations](${SITE_URL}/limitations)`,
     `- [Status](${SITE_URL}/status)`,
     "",

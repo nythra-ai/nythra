@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { docsHref, fromDocs } from "@/lib/site";
 import { NythraMark } from "./NythraMark";
 import { WORKSPACES } from "./scene/stage";
 import styles from "./SiteFooter.module.css";
@@ -6,8 +7,9 @@ import styles from "./SiteFooter.module.css";
 /**
  * The foot of every public page (and of the landing, under its last scene): Product, Resources and Legal.
  * Every link goes to a page that exists; there are no social links until real accounts exist.
+ * onDocs: on the Docs, which may be on a host of their own, so links to the rest of the site are absolute.
  */
-export function SiteFooter({ variant = "page" }: { variant?: "landing" | "page" }) {
+export function SiteFooter({ variant = "page", onDocs = false }: { variant?: "landing" | "page"; onDocs?: boolean }) {
   const onLanding = variant === "landing";
   const columns: { title: string; links: { label: string; href: string; hash?: boolean }[] }[] = [
     {
@@ -21,7 +23,7 @@ export function SiteFooter({ variant = "page" }: { variant?: "landing" | "page" 
     {
       title: "Resources",
       links: [
-        { label: "Docs", href: "/docs" },
+        { label: "Docs", href: docsHref() },
         { label: "How it works", href: onLanding ? "#how-it-works" : "/#how-it-works", hash: true },
         { label: "Limitations", href: "/limitations" },
         { label: "Status", href: "/status" },
@@ -39,6 +41,8 @@ export function SiteFooter({ variant = "page" }: { variant?: "landing" | "page" 
     },
   ];
 
+  const site = (href: string) => (onDocs && href.startsWith("/") ? fromDocs(href) : href);
+
   return (
     <footer className={onLanding ? styles.landing : styles.footer} data-testid="site-footer">
       <div className={styles.columns}>
@@ -50,11 +54,11 @@ export function SiteFooter({ variant = "page" }: { variant?: "landing" | "page" 
                 <li key={link.label}>
                   {/* Plain anchors for in-page and non-page targets; Next links for pages. */}
                   {link.hash ? (
-                    <a href={link.href} className={styles.link}>
+                    <a href={site(link.href)} className={styles.link}>
                       {link.label}
                     </a>
                   ) : (
-                    <Link href={link.href} className={styles.link}>
+                    <Link href={site(link.href)} className={styles.link}>
                       {link.label}
                     </Link>
                   )}

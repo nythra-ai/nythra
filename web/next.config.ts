@@ -8,6 +8,8 @@ export default function config(phase: string): NextConfig {
   const base: NextConfig = {
     // The shared package ships TypeScript source.
     transpilePackages: ["@nythra/shared"],
+    // Built into the browser code too: the header and footer (client components) link to the Docs host.
+    env: { SITE_URL: process.env.SITE_URL ?? "", DOCS_URL: process.env.DOCS_URL ?? "" },
   };
 
   if (phase === PHASE_DEVELOPMENT_SERVER) {

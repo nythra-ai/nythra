@@ -24,6 +24,8 @@ const origin = `http://127.0.0.1:${port}`;
 const vars = {
   ENVIRONMENT: "development",
   APP_ORIGIN: origin,
+  // The /docs pages are served here, as in local development (production sends them to docs.nythra.run).
+  DOCS_ORIGIN: "",
   // Test-only secret, used for nothing but the local e2e database.
   SESSION_SECRET: "e2e-only-session-secret-not-used-anywhere-else-000",
   // Cloudflare's documented Turnstile test keys.
