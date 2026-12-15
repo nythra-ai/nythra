@@ -9,7 +9,7 @@ import styles from "./HeroActions.module.css";
 /**
  * The hero's buttons and scroll cue. The title and copy are drawn in 3D; these are real links,
  * placed right under the drawn copy and following it as the hero leaves. Without the 3D scene
- * (no WebGL or no JavaScript) they sit under the plain hero text.
+ * the home page shows SceneNotice, with its own links, instead.
  */
 export function HeroActions() {
   const actions = useRef<HTMLDivElement>(null);

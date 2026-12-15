@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMeta } from "@/lib/meta";
 import Link from "next/link";
 import { LegalPage } from "@/components/LegalPage";
 
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
   title: "Terms · Nythra",
   description: "The rules for using Nythra, in plain words.",
   alternates: { canonical: "/terms" },
+  ...shareMeta("Terms · Nythra", "The rules for using Nythra, in plain words.", "/terms"),
 };
 
 export default function TermsPage() {

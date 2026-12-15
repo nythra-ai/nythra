@@ -3,11 +3,11 @@ import { SmoothScroll } from "@/components/SmoothScroll";
 import { WorkspaceMenu } from "@/components/WorkspaceMenu";
 import { CardLinks } from "@/components/CardLinks";
 import { BackToTop } from "@/components/BackToTop";
-import { NythraMark } from "@/components/NythraMark";
 import { FooterBlend } from "@/components/FooterBlend";
 import { HeroActions } from "@/components/HeroActions";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SceneNotice } from "@/components/SceneNotice";
 import {
   CLOSING_LINE,
   CLOSING_TITLE,
@@ -21,7 +21,7 @@ import {
   WORKSPACES,
 } from "@/components/scene/stage";
 import { SCENE_CHECK } from "@/lib/scene-check";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_URL } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_URL, X_URL } from "@/lib/site";
 import styles from "./page.module.css";
 
 /** Structured data for search engines and AI crawlers. */
@@ -45,7 +45,7 @@ const JSON_LD = {
       applicationCategory: "BusinessApplication",
       operatingSystem: "Any (web browser)",
       featureList: WORKSPACES.map((ws) => `${ws.name}: ${ws.line}`),
-      sameAs: [SOURCE_URL],
+      sameAs: [SOURCE_URL, X_URL],
     },
   ],
 };
@@ -63,12 +63,9 @@ export default function Home() {
       <div className={styles.stage} aria-hidden="true">
         <SceneLoader />
       </div>
-      {/* Shown only when the 3D scene can't run (no WebGL or no JavaScript). */}
-      <div className={styles.fallbackArt} aria-hidden="true">
-        <NythraMark id="fallback-mark" className={styles.fallbackMark} />
-      </div>
-
       <SiteHeader variant="overlay" />
+      {/* Shown only when the 3D scene can't run (no WebGL, no JavaScript, or the scene failed). */}
+      <SceneNotice />
 
       <main className="landing">
         {/*
@@ -79,12 +76,9 @@ export default function Home() {
         <section className={styles.intro} aria-hidden="true" />
         <section className={styles.burst} aria-hidden="true" />
         <section className={styles.hero}>
-          <h1 className={`sr-only ${styles.heroTitle}`}>
-            <span className={styles.heroBrand}>Nythra: </span>
-            {HERO_HEADLINE}
-          </h1>
+          <h1 className="sr-only">Nythra: {HERO_HEADLINE}</h1>
           {HERO_BODY.map((line) => (
-            <p key={line} className={`sr-only ${styles.heroLine}`}>
+            <p key={line} className="sr-only">
               {line}
             </p>
           ))}
@@ -94,7 +88,7 @@ export default function Home() {
         {/* Scene 3: the eight workspaces on glass cards turning around the chain. */}
         <section id="features" className={styles.workspaces} aria-labelledby="workspaces-title">
           <h2 id="workspaces-title" className="sr-only">Eight workspaces</h2>
-          <ul className={`sr-only ${styles.workspaceList}`}>
+          <ul className="sr-only">
             {WORKSPACES.map((ws) => (
               <li key={ws.name}>
                 <h3>

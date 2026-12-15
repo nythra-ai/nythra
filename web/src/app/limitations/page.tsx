@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMeta } from "@/lib/meta";
 import { LIMITS as QUOTAS } from "@nythra/shared";
 import { LIMITS } from "@/components/scene/stage";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
   title: "Limitations · Nythra",
   description: "What Nythra can't do yet, the daily limits of free use, and the limits of each workspace.",
   alternates: { canonical: "/limitations" },
+  ...shareMeta("Limitations · Nythra", "What Nythra can't do yet, the daily limits of free use, and the limits of each workspace.", "/limitations"),
 };
 
 const MB = Math.round(QUOTAS.maxFileBytes / (1024 * 1024));

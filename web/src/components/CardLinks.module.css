@@ -1,4 +1,4 @@
-/* Only over the 3D scene; the plain layout has real links in its list instead. */
+/* Only over the 3D scene; without it the home page shows SceneNotice. */
 :global(html:not([data-scene="on"])) .layer {
   display: none;
 }

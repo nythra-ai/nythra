@@ -12,6 +12,8 @@ test("the 3D scene runs without errors", async ({ page }) => {
   page.on("pageerror", (error) => errors.push(String(error)));
   await expect(page.locator("html")).toHaveAttribute("data-scene", "on");
   await expect(page.locator("canvas")).toHaveCount(1);
+  // The notice for browsers without the scene never shows over it.
+  await expect(page.getByTestId("scene-notice")).toBeHidden();
   await page.waitForTimeout(2000);
   expect(errors).toEqual([]);
 });

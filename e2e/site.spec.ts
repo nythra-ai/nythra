@@ -33,6 +33,7 @@ test("the header has the logo home, Features, Docs and Open app", async ({ page 
   await expect(nav.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "#privacy");
   await expect(nav.getByRole("link", { name: "Status" })).toHaveAttribute("href", "/status");
   await expect(nav.getByRole("link", { name: "Limits" })).toHaveAttribute("href", "/limitations");
+  await expect(nav.getByRole("link", { name: "$NYTHRA" })).toHaveAttribute("href", "/token");
   await expect(header.getByRole("link", { name: "Open app" })).toHaveAttribute("href", "/app/chat");
   await nav.getByRole("link", { name: "Docs" }).click();
   await expect(page).toHaveURL(/\/docs$/);
@@ -135,6 +136,14 @@ test("the sitemap and llms.txt list the workspace pages and the docs", async ({ 
   expect(llms).toContain("/docs/library-and-sharing");
 });
 
+test("the token page: coming soon, and says no token exists yet", async ({ page }) => {
+  await page.goto("/token");
+  await expect(page.getByRole("heading", { level: 1, name: "$NYTHRA" })).toBeVisible();
+  await expect(page.getByText("Coming soon.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "There is no Nythra token yet" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "@nythra_run" })).toHaveAttribute("href", "https://x.com/nythra_run");
+});
+
 test("the footer: every link opens a real page", async ({ page, request }) => {
   await page.goto("/privacy");
   const footer = page.getByTestId("site-footer");
@@ -144,9 +153,9 @@ test("the footer: every link opens a real page", async ({ page, request }) => {
   for (const href of hrefs.filter((item) => item.startsWith("/") && !item.includes("#"))) {
     expect((await request.get(href)).status(), href).toBe(200);
   }
-  // The public source code; no social links until real accounts exist.
+  // The public source code and the official X account.
   await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/nythra-ai/nythra");
-  expect(hrefs.some((href) => /twitter|x\.com/.test(href))).toBe(false);
+  await expect(footer.getByRole("link", { name: "X", exact: true })).toHaveAttribute("href", "https://x.com/nythra_run");
   // The landing ends with the same footer, under its last scene.
   await page.goto("/");
   await expect(page.getByTestId("site-footer").getByRole("link", { name: "Report a problem" })).toHaveAttribute("href", "/report");
@@ -162,4 +171,29 @@ test("Privacy and Terms describe the real data rules", async ({ page }) => {
   await page.goto("/terms");
   await expect(page.getByRole("heading", { level: 1, name: "Terms" })).toBeVisible();
   await expect(page.getByText("Shield is defensive and passive")).toBeVisible();
+});
+
+test("an unknown address gets a real 404 page with one title and ways back", async ({ page }) => {
+  const response = await page.goto("/features/no-such-page");
+  expect(response!.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  await expect(page.locator("title")).toHaveCount(1);
+  await expect(page).toHaveTitle("Page not found · Nythra");
+  await expect(page.getByRole("main").getByRole("link", { name: "All eight workspaces" })).toHaveAttribute("href", "/features");
+});
+
+test("every public page shares its own title, address and image", async ({ page }) => {
+  const meta = (property: string) => page.locator(`meta[property="${property}"], meta[name="${property}"]`).first().getAttribute("content");
+  const pages = ["/features", ...WORKSPACES.map((ws) => `/features/${ws.slug}`), "/docs", "/docs/shield", "/privacy", "/terms", "/status", "/limitations", "/bot", "/report", "/token"];
+  for (const href of pages) {
+    await page.goto(href);
+    const title = await meta("og:title");
+    expect(title, href).not.toMatch(/^Nythra — eight workspaces/);
+    expect(new URL((await meta("og:url"))!).pathname.replace(/\/$/, "") || "/", href).toBe(href);
+    expect(await meta("og:image"), href).toMatch(/opengraph-image/);
+    expect(await meta("twitter:image"), href).toMatch(/opengraph-image/);
+    expect(await meta("twitter:title"), href).toBe(title);
+    expect(await meta("twitter:card"), href).toBe("summary_large_image");
+    expect((await page.title()).length, href).toBeLessThanOrEqual(60);
+  }
 });

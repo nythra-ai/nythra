@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMeta } from "@/lib/meta";
 import { Suspense } from "react";
 import { LegalPage } from "@/components/LegalPage";
 import { ReportForm } from "./ReportForm";
@@ -7,6 +8,7 @@ export const metadata: Metadata = {
   title: "Report a problem · Nythra",
   description: "Report a security problem, an abusive shared link, a harmful answer or something that does not work.",
   alternates: { canonical: "/report" },
+  ...shareMeta("Report a problem · Nythra", "Report a security problem, an abusive shared link, a harmful answer or something that does not work.", "/report"),
 };
 
 export default function ReportPage() {

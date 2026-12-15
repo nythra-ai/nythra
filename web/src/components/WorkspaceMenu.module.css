@@ -119,7 +119,7 @@
   }
 }
 
-/* The menu turns the 3D carousel, so it has no job in the plain layout. */
+/* The menu turns the 3D carousel, so it has no job without the scene. */
 :global(html:not([data-scene="on"])) .menu {
   display: none;
 }

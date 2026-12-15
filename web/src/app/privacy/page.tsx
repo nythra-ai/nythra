@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMeta } from "@/lib/meta";
 import Link from "next/link";
 import { LIMITS } from "@nythra/shared";
 import { LegalPage } from "@/components/LegalPage";
@@ -7,6 +8,7 @@ export const metadata: Metadata = {
   title: "Privacy · Nythra",
   description: "What Nythra stores, where, for how long, who else is involved, and how to delete it.",
   alternates: { canonical: "/privacy" },
+  ...shareMeta("Privacy · Nythra", "What Nythra stores, where, for how long, who else is involved, and how to delete it.", "/privacy"),
 };
 
 /** Written from how Nythra really works (see api/src/deletion.ts and the docs); keep the two in step. */

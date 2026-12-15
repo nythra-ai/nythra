@@ -1,23 +1,28 @@
 import { expect, test } from "@playwright/test";
 
-// Runs twice: without WebGL, and without JavaScript. Either way the page must stay readable.
-test("the plain layout shows every section as text", async ({ page }) => {
+// Runs twice: without WebGL, and without JavaScript.
+test("without the 3D scene the home page shows a short notice, and keeps its copy for crawlers", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("canvas")).toHaveCount(0);
   await expect(page.locator("html")).not.toHaveAttribute("data-scene", "on");
 
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  // The hero's buttons are plain links under its text.
-  await expect(page.getByTestId("hero-actions").getByRole("link", { name: "Start talking" })).toBeVisible();
-  for (const name of ["Research Desk", "File Lab", "Watchers", "Shield", "Studio", "Visibility Check", "Quantum Readiness", "Trade Lab"]) {
-    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-  }
-  await expect(page.getByRole("heading", { name: "From a question to finished work" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your work stays yours" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Nythra is still being built" })).toBeVisible();
+  const notice = page.getByTestId("scene-notice");
+  await expect(notice).toBeVisible();
+  await expect(notice.getByText("This browser can't draw the 3D scene")).toBeVisible();
+  await expect(notice.getByRole("link", { name: "Start talking" })).toHaveAttribute("href", "/app/chat");
+  await expect(notice.getByRole("link", { name: "See the features" })).toHaveAttribute("href", "/features");
+  await expect(notice.getByRole("link", { name: "Read the Docs" })).toHaveAttribute("href", /\/docs$/);
 
-  // The carousel menu has no job without the scene.
+  // The landing's copy is still in the page (search engines, AI crawlers, screen readers), just not on screen.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Nythra: Eight workspaces/);
+  await expect(page.getByRole("heading", { level: 1 })).not.toBeInViewport();
+  for (const name of ["Research Desk", "File Lab", "Watchers", "Shield", "Studio", "Visibility Check", "Quantum Readiness", "Trade Lab"]) {
+    await expect(page.getByRole("heading", { name, exact: true })).toBeAttached();
+  }
+  await expect(page.getByRole("heading", { name: "Nythra is still being built" })).toBeAttached();
+  await expect(page.getByTestId("hero-actions")).not.toBeInViewport();
   await expect(page.locator('nav[aria-label="Workspaces"]')).toBeHidden();
+  await expect(page.getByTestId("site-footer")).toBeVisible();
 });
 
 test("feature pages show a static card instead of the 3D one, and stay readable", async ({ page }) => {

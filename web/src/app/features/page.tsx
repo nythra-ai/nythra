@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMeta } from "@/lib/meta";
 import Link from "next/link";
 import { WORKSPACES } from "@/components/scene/stage";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
   title: "Workspaces · Nythra",
   description: "Nythra's eight workspaces: Research Desk, File Lab, Watchers, Shield, Studio, Visibility Check, Quantum Readiness and Trade Lab.",
   alternates: { canonical: "/features" },
+  ...shareMeta("Workspaces · Nythra", "Nythra's eight workspaces: Research Desk, File Lab, Watchers, Shield, Studio, Visibility Check, Quantum Readiness and Trade Lab.", "/features"),
 };
 
 export default function FeaturesIndex() {

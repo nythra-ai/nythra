@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fitTitle, shareMeta } from "@/lib/meta";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FeatureTool } from "@/components/feature/FeatureTool";
@@ -22,11 +23,12 @@ export async function generateMetadata({ params }: PageProps<"/features/[slug]">
   const ws = WORKSPACES.find((item) => item.slug === slug);
   const copy = featureBySlug(slug);
   if (!ws || !copy) return {};
+  const title = fitTitle(`${ws.name}: ${copy.headline} · Nythra`, `${ws.name}: ${copy.headline}`, `${ws.name} · Nythra`);
   return {
-    title: `${ws.name}: ${copy.headline} · Nythra`,
+    title,
     description: ws.line,
     alternates: { canonical: `/features/${slug}` },
-    openGraph: { title: `${ws.name} · Nythra`, description: ws.line, url: `/features/${slug}` },
+    ...shareMeta(`${ws.name}: ${copy.headline}`, ws.line, `/features/${slug}`),
   };
 }
 

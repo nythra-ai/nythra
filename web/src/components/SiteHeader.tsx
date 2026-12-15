@@ -13,6 +13,7 @@ const LINKS = [
   { label: "Docs", href: "docs" },
   { label: "Status", href: "/status" },
   { label: "Limits", href: "/limitations" },
+  { label: "$NYTHRA", href: "/token" },
 ] as const;
 
 /**

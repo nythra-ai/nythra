@@ -44,16 +44,16 @@ html {
 }
 
 /*
- * Plain layout, used when the 3D scene can't run (no WebGL or no JavaScript):
- * the words the scene would draw are shown as ordinary text.
+ * When the 3D scene can't run (no WebGL or no JavaScript) the home page shows SceneNotice instead.
+ * The landing's copy stays in the page, out of sight, for search engines, AI crawlers and screen readers.
  */
-html:not([data-scene="on"]) .landing .sr-only {
-  position: static;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip: auto;
-  white-space: normal;
+html:not([data-scene="on"]) .landing {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* File pickers: the browser's own button, in the site's style (its text follows the browser's language). */

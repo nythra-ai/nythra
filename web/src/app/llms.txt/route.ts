@@ -10,7 +10,7 @@ import {
   WORKSPACES,
 } from "@/components/scene/stage";
 import { DOCS } from "@/content/docs";
-import { docsUrl, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_URL } from "@/lib/site";
+import { docsUrl, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_URL, X_HANDLE, X_URL } from "@/lib/site";
 
 /** A plain summary of the site for language models (llmstxt.org), built from the page copy. */
 export function GET() {
@@ -51,6 +51,7 @@ export function GET() {
     `- [Limitations](${SITE_URL}/limitations)`,
     `- [Status](${SITE_URL}/status)`,
     `- [Source code](${SOURCE_URL}): on GitHub`,
+    `- [Nythra on X](${X_URL}): ${X_HANDLE}`,
     "",
   ];
   return new Response(lines.join("\n"), {

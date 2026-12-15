@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 // three.js needs the browser, so the scene is left out of the server render.
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
-/** Switches the page to its plain layout (see the data-scene rules in the CSS). */
+/** Turns the 3D scene off: the home page shows SceneNotice (see the data-scene rules in the CSS). */
 function sceneOff() {
   document.documentElement.dataset.scene = "off";
 }

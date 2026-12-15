@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMeta } from "@/lib/meta";
 import Link from "next/link";
 import styles from "../app/app.module.css";
 
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
   title: "NythraBot · Nythra",
   description: "What NythraBot is, why it visits your site, and how to control it with robots.txt.",
   alternates: { canonical: "/bot" },
+  ...shareMeta("NythraBot · Nythra", "What NythraBot is, why it visits your site, and how to control it with robots.txt.", "/bot"),
 };
 
 /** Explains the crawler named in Nythra's User-Agent ("NythraBot/1.0 (+…/bot)"). */

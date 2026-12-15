@@ -1,4 +1,4 @@
-/* Without the 3D scene: plain buttons under the hero text. */
+/* The buttons' look; with the 3D scene they are placed over the canvas (below). */
 .actions {
   display: flex;
   flex-wrap: wrap;

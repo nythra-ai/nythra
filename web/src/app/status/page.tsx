@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMeta } from "@/lib/meta";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StatusBoard } from "./StatusBoard";
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
   title: "Status · Nythra",
   description: "The live state of Nythra: the API, Pause, low-power mode, each workspace, and recent incidents.",
   alternates: { canonical: "/status" },
+  ...shareMeta("Status · Nythra", "The live state of Nythra: the API, Pause, low-power mode, each workspace, and recent incidents.", "/status"),
 };
 
 export default function StatusPage() {
