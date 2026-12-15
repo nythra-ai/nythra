@@ -13,9 +13,13 @@ import { VIEW_CENTER_Y, WORKSPACES, phases, scrollProgress, viewSizeAt } from ".
 /** Turn between neighbouring cards, and how far each card sits below the last (a helix). */
 const STEP_ANGLE = (Math.PI * 2) / WORKSPACES.length;
 const STEP_DROP = 0.62;
-/** Far enough out that neighbouring cards never cut through each other. */
-const RADIUS = 1.9;
-const AXIS_Z = -1.4;
+/**
+ * Far enough out that neighbouring cards never cut through each other, also while the front card steps
+ * out and its neighbours swing open (checked for eight cards, 45° apart, at rest and while turning).
+ */
+const RADIUS = 2.35;
+/** The axis moves back as the radius grows, so the front card keeps its distance from the camera (and its size). */
+const AXIS_Z = -1.85;
 /** High enough that the top end never shows, even while the carousel rises in under the hero. */
 const CHAIN_TOP = 13;
 /** Long enough to reach the reactor's crown far below; the links under the crown are not drawn. */
