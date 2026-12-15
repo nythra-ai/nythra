@@ -7,6 +7,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { display, mono } from "@/app/fonts";
 import { FresnelRimMaterial } from "./FresnelRim";
 import { cardScreens } from "./anchors";
+import { textCanvas, whenFontsReady } from "./textCanvas";
 import { updateCarouselMotion } from "./carouselMotion";
 import { WORKSPACES, type Workspace } from "./stage";
 
@@ -193,13 +194,22 @@ export function drawCard(canvas: HTMLCanvasElement, ws: Workspace, index: number
   ctx.fillText(`${String(index + 1).padStart(2, "0")} / ${String(WORKSPACES.length).padStart(2, "0")}`, TEX_W * 0.06, TEX_H * 0.07);
   ctx.textAlign = "center";
 
-  ctx.font = `400 ${bodyPx}px ${mono.style.fontFamily}`;
-  const body = wrapLines(ctx, ws.line, TEX_W * 0.78);
-  const bodyHeight = body.length * bodyPx * 1.5;
-
   const titleLines = title.split(" ");
-  const room = TEX_H * 0.82 - bodyHeight - TEX_H * 0.12;
-  let size = Math.min(TEX_W * 0.11, room / (titleLines.length * 1.02 + 0.3));
+  // The line shrinks a little before the title does: on a phone (larger body text) a long line
+  // took five rows and left the title tiny.
+  let linePx = bodyPx;
+  let body: string[] = [];
+  let bodyHeight = 0;
+  let size = 0;
+  for (let step = 0; step < 6; step++) {
+    ctx.font = `400 ${linePx}px ${mono.style.fontFamily}`;
+    body = wrapLines(ctx, ws.line, TEX_W * 0.78);
+    bodyHeight = body.length * linePx * 1.5;
+    const room = TEX_H * 0.82 - bodyHeight - TEX_H * 0.12;
+    size = Math.min(TEX_W * 0.11, room / (titleLines.length * 1.02 + 0.3));
+    if (size >= TEX_W * 0.08 || linePx <= bodyPx * 0.8) break;
+    linePx = Math.max(bodyPx * 0.8, linePx * 0.95);
+  }
   ctx.font = `700 ${size}px ${display.style.fontFamily}`;
   const widest = Math.max(...titleLines.map((l) => ctx.measureText(l).width));
   if (widest > TEX_W * 0.84) {
@@ -214,11 +224,11 @@ export function drawCard(canvas: HTMLCanvasElement, ws: Workspace, index: number
     y += size * 1.02;
   }
   y += size * 0.3;
-  ctx.font = `400 ${bodyPx}px ${mono.style.fontFamily}`;
+  ctx.font = `400 ${linePx}px ${mono.style.fontFamily}`;
   ctx.fillStyle = "rgba(237, 232, 245, 0.88)";
   for (const line of body) {
     ctx.fillText(line, TEX_W / 2, y);
-    y += bodyPx * 1.5;
+    y += linePx * 1.5;
   }
 }
 
@@ -253,10 +263,7 @@ export function WorkspaceCard({
   const corner = useMemo(() => new THREE.Vector3(), []);
 
   const [texture] = useState(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = TEX_W;
-    canvas.height = TEX_H;
-    const t = new THREE.CanvasTexture(canvas);
+    const t = new THREE.CanvasTexture(textCanvas(TEX_W, TEX_H));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
@@ -279,21 +286,15 @@ export function WorkspaceCard({
     [texture],
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      document.fonts.load(`700 64px ${display.style.fontFamily}`),
-      document.fonts.load(`400 16px ${mono.style.fontFamily}`),
-    ]).then(() => {
-      if (cancelled) return;
-      fontsReady.current = true;
-      drawCard(texture.image as HTMLCanvasElement, ws, index, ws.name.toUpperCase(), bodyPx);
-      texture.needsUpdate = true;
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [texture, ws, index, bodyPx]);
+  useEffect(
+    () =>
+      whenFontsReady(() => {
+        fontsReady.current = true;
+        drawCard(texture.image as HTMLCanvasElement, ws, index, ws.name.toUpperCase(), bodyPx);
+        texture.needsUpdate = true;
+      }),
+    [texture, ws, index, bodyPx],
+  );
 
   useEffect(() => () => texture.dispose(), [texture]);
 

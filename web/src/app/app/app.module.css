@@ -139,7 +139,9 @@
 
 @media (max-width: 760px) {
   .shell {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): the sideways-scrolling workspace row must not widen the page. */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
   .sidebar {
@@ -338,7 +340,7 @@
   border: 1px solid rgba(185, 166, 240, 0.5);
   border-radius: 999px;
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: #b9a6f0;
 }
 
@@ -429,7 +431,7 @@
 }
 
 .meterNote {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .meterRow {
@@ -495,38 +497,8 @@
   color: var(--muted);
 }
 
-@media (max-width: 760px) {
-  .sidebar {
-    flex-wrap: wrap;
-  }
-
-  .meter {
-    order: 3;
-    flex-basis: 100%;
-    margin-top: 0;
-    padding: 8px 10px;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-  }
-
-  .meterTitle,
-  .meterNote {
-    display: none;
-  }
-
-  .meterRow {
-    grid-column: 1 / -1;
-    grid-template-columns: auto auto 1fr;
-    align-items: center;
-  }
-
-  .meterBar {
-    grid-column: auto;
-  }
-
-  .meter + .accountNav {
-    margin-left: auto;
-  }
+.meterToggle {
+  display: none;
 }
 
 /* App navigation (phase 04) */
@@ -549,9 +521,91 @@
   outline: none;
 }
 
+.navLink[aria-current="page"] {
+  background: rgba(237, 232, 245, 0.1);
+  color: var(--ink);
+}
+
+/* Phones: brand and "This browser" on one line, the workspaces as one row that scrolls sideways,
+   and today's limits folded behind a toggle, so the workspace starts on the first screen. */
 @media (max-width: 760px) {
+  .sidebar {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 10px 12px;
+    min-width: 0;
+    padding: 12px 16px 10px;
+  }
+
+  .main {
+    min-width: 0;
+  }
+
   .nav {
     order: 2;
+    display: flex;
+    flex-basis: calc(100% + 32px);
+    gap: 4px;
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 28px), transparent);
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .navLink {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+
+  .meter {
+    order: 3;
+    flex-basis: 100%;
+    margin-top: 0;
+    padding: 0;
+    border: 0;
+    gap: 6px;
+  }
+
+  .meterToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    justify-self: start;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid rgba(237, 232, 245, 0.12);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-mono), monospace;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .meterTitle {
+    display: none;
+  }
+
+  .meter:not([data-open="true"]) .meterRow,
+  .meter:not([data-open="true"]) .meterNote {
+    display: none;
+  }
+
+  .meter[data-open="true"] {
+    padding: 0 0 6px;
+  }
+
+  .meter + .accountNav {
+    margin-left: auto;
   }
 }
 

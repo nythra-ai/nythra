@@ -113,7 +113,7 @@
 
 .sectionLabel {
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted);
 }
@@ -132,7 +132,7 @@
 .tableName {
   margin-bottom: 8px;
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -152,7 +152,7 @@
 
 .table th {
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted);
 }
@@ -368,7 +368,7 @@
   align-items: center;
   gap: 8px;
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -376,7 +376,7 @@
 .badgeOff {
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .badgeOn {
@@ -402,6 +402,8 @@
 
 .panel {
   display: grid;
+  /* minmax(0, …): a file picker or long field must not make the form wider than a phone. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   max-width: 720px;
 }
@@ -659,7 +661,7 @@
   border-radius: 999px;
   border: 1px solid currentColor;
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   text-transform: lowercase;
 }
 

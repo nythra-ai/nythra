@@ -82,16 +82,40 @@
     font-size: 14px;
   }
 
+  /* minmax(0, …) and wrapping: the two columns must never make the page wider than the phone. */
   .list {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, max-content) minmax(0, max-content);
+    /* Filled down each column (1–4, then 5–8, like the card numbers): the two longest names
+       share a column, so every name fits on one line from 360 px up. */
+    grid-template-rows: repeat(4, auto);
+    grid-auto-flow: column;
+    justify-content: space-between;
+    column-gap: 8px;
   }
 
   .item {
     gap: 6px;
-    padding: 0 6px 0 4px;
+    max-width: 100%;
+    padding: 0 4px 0 4px;
     font-size: 14px;
     letter-spacing: 0;
     min-height: 32px;
+    white-space: normal;
+    text-align: left;
+  }
+}
+
+/* Narrow phones (360–380 px wide): eight names in two columns still fit on one line each. */
+@media (max-width: 380px) {
+  .menu {
+    margin: 0 10px;
+    padding: 10px 8px 8px;
+  }
+
+  .item {
+    gap: 4px;
+    padding: 0 4px 0 2px;
+    font-size: 13px;
   }
 }
 

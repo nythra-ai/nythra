@@ -123,7 +123,7 @@
   gap: 8px;
   margin-top: 8px;
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -146,7 +146,7 @@
   border: 1px solid rgba(237, 232, 245, 0.25);
   border-radius: 999px;
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink);
 }
 
@@ -219,7 +219,7 @@
 .stepTags,
 .stepState {
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -456,7 +456,7 @@
 
 .table th {
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted);
 }
@@ -542,7 +542,7 @@
   padding: 1px 8px;
   border-radius: 999px;
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .verified {
@@ -557,7 +557,7 @@
 
 .evidence summary {
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   cursor: pointer;
 }
@@ -592,7 +592,7 @@
 .sourceMeta {
   display: block;
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -617,7 +617,7 @@
   min-width: 56px;
   margin-right: 8px;
   font-family: var(--font-mono), monospace;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 

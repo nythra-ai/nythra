@@ -14,9 +14,9 @@
     {
       "binding": "DB",
       "database_name": "nythra",
-      // Placeholder for local development. Replace with the real id from
-      // `wrangler d1 create nythra` before the first deploy.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // The production database (created 15 Dec 2026, region APAC). Local development and the e2e
+      // Workers keep their own copies under .wrangler/.
+      "database_id": "0772bc19-71eb-4481-a2c1-88929d8a510e",
       "migrations_dir": "migrations"
     }
   ],
@@ -27,7 +27,8 @@
     "APP_VERSION": "0.2.0",
     "ENVIRONMENT": "production",
     // Comma-separated; the first one is the public address (used for the Google redirect).
-    "APP_ORIGIN": "",
+    // Temporary public address until the domain is chosen; local dev and e2e override it.
+    "APP_ORIGIN": "https://nythra.autora.workers.dev",
     "TURNSTILE_SITE_KEY": "",
     "EMAIL_FROM": "Nythra <onboarding@resend.dev>",
     "GOOGLE_CLIENT_ID": "",
@@ -39,8 +40,9 @@
     { "name": "nythra-tasks", "binding": "TASKS", "class_name": "TaskWorkflow" },
     { "name": "nythra-watch", "binding": "WATCH", "class_name": "WatchWorkflow" }
   ],
-  // Every 15 minutes: start the watcher checks that are due. Daily: housekeeping (old guest tasks,
-  // expired rate-limit counters). The free plan allows 5 cron triggers per account.
-  "triggers": { "crons": ["*/15 * * * *", "17 3 * * *"] },
+  // Every 15 minutes: start the watcher checks that are due. The 03:00 UTC run also does the daily
+  // housekeeping (isHousekeepingRun in src/tasks/cleanup.ts). One trigger only: the free plan allows 5 cron
+  // triggers per account, shared with other projects.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
 }

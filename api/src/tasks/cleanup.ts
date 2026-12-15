@@ -28,3 +28,9 @@ export async function cleanUp(env: Bindings, now = Date.now()): Promise<void> {
   ]);
   await pruneRateLimits(db, now);
 }
+
+/** The daily housekeeping run: the first 15-minute slot after 03:00 UTC (one cron trigger does both jobs). */
+export function isHousekeepingRun(scheduledTime: number) {
+  const at = new Date(scheduledTime);
+  return at.getUTCHours() === 3 && at.getUTCMinutes() < 15;
+}

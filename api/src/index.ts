@@ -24,7 +24,7 @@ import { guardian } from "./routes/guardian";
 import { reports } from "./routes/reports";
 import { browserLink } from "./routes/browser-link";
 import { tasks } from "./routes/tasks";
-import { cleanUp } from "./tasks/cleanup";
+import { cleanUp, isHousekeepingRun } from "./tasks/cleanup";
 import { dispatchDue } from "./watchers/workflow";
 import { watchers } from "./routes/watchers";
 import { trade } from "./routes/trade";
@@ -145,9 +145,10 @@ export default {
   },
   /** Daily housekeeping (cron in wrangler.jsonc). */
   async scheduled(controller, env, ctx) {
-    // Every 15 minutes: watcher checks that are due. Daily (or when triggered by hand): housekeeping too.
+    // One trigger every 15 minutes (the free plan allows 5 cron triggers per account): watcher checks
+    // that are due, and housekeeping once a day on the 03:00 UTC run (or when triggered by hand).
     const { limits } = await loadConfig(env);
     ctx.waitUntil(dispatchDue(env, limits.watchers.perDispatch));
-    if (controller.cron !== "*/15 * * * *") ctx.waitUntil(cleanUp(env));
+    if (controller.cron !== "*/15 * * * *" || isHousekeepingRun(controller.scheduledTime)) ctx.waitUntil(cleanUp(env));
   },
 } satisfies ExportedHandler<Bindings>;

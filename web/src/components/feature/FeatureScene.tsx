@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { display, mono } from "@/app/fonts";
 import { FresnelRimMaterial } from "../scene/FresnelRim";
 import { GlassLighting } from "../scene/GlassLighting";
+import { textCanvas, whenFontsReady } from "../scene/textCanvas";
 import { createRandom } from "../scene/GoldDust";
 import { CARD_H, CARD_W, TEX_H, TEX_W, createCardShell, drawCard, imageFragment, textFragment, uvVertex } from "../scene/WorkspaceCard";
 import { WORKSPACES } from "../scene/stage";
@@ -19,10 +19,7 @@ function FloatingCard({ index }: { index: number }) {
   const arrived = useRef<number | null>(null);
   const shell = useMemo(() => createCardShell(), []);
   const [texture] = useState(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = TEX_W;
-    canvas.height = TEX_H;
-    const t = new THREE.CanvasTexture(canvas);
+    const t = new THREE.CanvasTexture(textCanvas(TEX_W, TEX_H));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
@@ -41,17 +38,14 @@ function FloatingCard({ index }: { index: number }) {
   );
   const textUniforms = useMemo(() => ({ uMap: { value: texture }, uOpacity: { value: 1 }, uSmear: { value: 0 }, uSheen: { value: -1 } }), [texture]);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([document.fonts.load(`700 64px ${display.style.fontFamily}`), document.fonts.load(`400 16px ${mono.style.fontFamily}`)]).then(() => {
-      if (cancelled) return;
-      drawCard(texture.image as HTMLCanvasElement, ws, index, ws.name.toUpperCase(), 34);
-      texture.needsUpdate = true;
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [texture, ws, index]);
+  useEffect(
+    () =>
+      whenFontsReady(() => {
+        drawCard(texture.image as HTMLCanvasElement, ws, index, ws.name.toUpperCase(), 34);
+        texture.needsUpdate = true;
+      }),
+    [texture, ws, index],
+  );
   useEffect(
     () => () => {
       texture.dispose();

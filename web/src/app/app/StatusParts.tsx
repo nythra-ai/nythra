@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useStatus } from "@/lib/status";
 import styles from "./app.module.css";
 
@@ -35,11 +36,16 @@ export function ServiceBanner() {
 /** What is left today, from the server's own counters. */
 export function QuotaMeter() {
   const status = useStatus();
+  // On a phone the meter folds to one line until it is opened (the toggle is hidden on wide screens).
+  const [open, setOpen] = useState(false);
   if (!status || status.quotas.length === 0) return null;
   const reset = new Date(status.resetsAt);
   const time = reset.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
   return (
-    <section className={styles.meter} aria-label="Today's limits" data-testid="quota-meter">
+    <section className={styles.meter} aria-label="Today's limits" data-testid="quota-meter" data-open={open}>
+      <button type="button" className={styles.meterToggle} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        Left today <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+      </button>
       <p className={styles.meterTitle}>Left today</p>
       {status.quotas.map((quota) => (
         <div key={quota.kind} className={styles.meterRow}>

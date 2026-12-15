@@ -270,3 +270,10 @@
     height: 46px;
   }
 }
+
+/* Very narrow phones (320–350 px): the name gives way so logo, menu and "Open app" fit. */
+@media (max-width: 350px) {
+  .wordmark {
+    display: none;
+  }
+}

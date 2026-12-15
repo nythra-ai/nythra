@@ -15,6 +15,7 @@ import {
   summarizePlan,
 } from "../src/tasks/plan";
 import type { StepRow } from "../src/tasks/store";
+import { isHousekeepingRun } from "../src/tasks/cleanup";
 
 const limits = LIMITS as unknown as Limits;
 const open: TaskPermissions = { allowedSites: [], blockedSites: [], onlyMyFiles: false };
@@ -212,5 +213,14 @@ describe("workflow instance ids", () => {
       expect(instanceId(id, 2)).toMatch(/^[a-zA-Z][a-zA-Z0-9_-]*$/);
       expect(instanceId(id, 2).length).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe("one cron trigger for both jobs", () => {
+  it("does the daily housekeeping only on the 03:00 UTC run", () => {
+    const runs = Array.from({ length: 96 }, (_, slot) => Date.UTC(2026, 11, 15, 0, slot * 15));
+    expect(runs.filter(isHousekeepingRun).map((at) => new Date(at).toISOString())).toEqual(["2026-12-15T03:00:00.000Z"]);
+    // A run that starts a few seconds late still counts.
+    expect(isHousekeepingRun(Date.UTC(2026, 11, 15, 3, 0, 7))).toBe(true);
   });
 });

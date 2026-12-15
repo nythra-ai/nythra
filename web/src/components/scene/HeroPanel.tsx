@@ -16,6 +16,7 @@ import {
   type HeroLayout,
 } from "./stage";
 import { heroAnchors } from "./anchors";
+import { textCanvas, whenFontsReady } from "./textCanvas";
 
 const uvVertex = /* glsl */ `
   varying vec2 vUv;
@@ -148,7 +149,7 @@ export function HeroPanel() {
   const view = viewSizeAt(PANEL_Z, aspect);
 
   const [texture] = useState(() => {
-    const t = new THREE.CanvasTexture(document.createElement("canvas"));
+    const t = new THREE.CanvasTexture(textCanvas());
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
@@ -165,15 +166,10 @@ export function HeroPanel() {
 
   // Redraw the text whenever the frame size changes, once the web fonts are ready.
   useEffect(() => {
-    let cancelled = false;
     const width = Math.min(2560, Math.round(size.width * dpr));
     const height = Math.round(width / aspect);
     const layout = heroLayout(aspect);
-    Promise.all([
-      document.fonts.load(`700 64px ${display.style.fontFamily}`),
-      document.fonts.load(`400 16px ${mono.style.fontFamily}`),
-    ]).then(() => {
-      if (cancelled) return;
+    return whenFontsReady(() => {
       const canvas = texture.image as HTMLCanvasElement;
       if (canvas.width !== width || canvas.height !== height) {
         // three.js keeps the GPU texture at its first size and only writes the new
@@ -187,9 +183,6 @@ export function HeroPanel() {
       drawHero(canvas, layout, size.height);
       texture.needsUpdate = true;
     });
-    return () => {
-      cancelled = true;
-    };
   }, [texture, size.width, size.height, dpr, aspect]);
 
   useEffect(() => () => texture.dispose(), [texture]);

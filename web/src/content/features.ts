@@ -256,7 +256,7 @@ export const FEATURES: FeatureCopy[] = [
       "House reports only (not the Senate); members report up to 45 days after a trade, and paper reports that were scanned can't be read.",
     ],
     shots: [
-      { src: "/features/trade-lab.jpg", alt: "Trade Lab with AAPL 5-minute bars: the opening-range breakout settings, the latest session's chart and the plan if it breaks", caption: "Real AAPL 5-minute bars (65 sessions) loaded through Nythra, with the plan for the latest session.", width: 1440, height: 1310 },
+      { src: "/features/trade-lab.jpg", alt: "Trade Lab with AAPL 5-minute bars: the opening-range breakout settings, the latest session's chart and the plan if it breaks", caption: "Real AAPL 5-minute bars (65 sessions) loaded through Nythra, with the plan for the latest session.", width: 1440, height: 1286 },
       { src: "/features/trade-lab-time-machine.jpg", alt: "The Time Machine result for that rule: 10,000 simulated days, outcomes, runs of 20 trades and the verdict", caption: "The Time Machine on the same data: 10,000 made-up days, and an honest “coin flip” verdict.", width: 1440, height: 861 },
     ],
   },
