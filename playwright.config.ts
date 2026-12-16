@@ -8,11 +8,9 @@ const BASE_URL = process.env.E2E_BASE_URL ?? "http://127.0.0.1:8788";
 /** A second Worker whose Turnstile check always fails (Cloudflare test key). */
 export const REJECT_URL = "http://127.0.0.1:8789";
 
-// Real GPU on macOS; software WebGL elsewhere (e.g. CI).
-const webglArgs =
-  process.platform === "darwin"
-    ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"]
-    : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+// The 3D tests need a real GPU (Metal on macOS). Without one the site keeps the 3D scenes off on
+// purpose (software WebGL froze the page), which the "software-webgl" project checks.
+const webglArgs = ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"];
 
 export default defineConfig({
   testDir: "e2e",
@@ -41,6 +39,11 @@ export default defineConfig({
       name: "no-js",
       testMatch: ["fallback.spec.ts"],
       use: { javaScriptEnabled: false },
+    },
+    {
+      name: "software-webgl",
+      testMatch: ["software-webgl.spec.ts"],
+      use: { launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } },
     },
   ],
   // Own ports and own local D1 (api/.wrangler/e2e-*), so tests never touch the dev database.

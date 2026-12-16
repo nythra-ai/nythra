@@ -2,6 +2,7 @@
 
 import { Component, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { useFrameRateGuard } from "./useFrameRateGuard";
 
 // three.js needs the browser, so the scene is left out of the server render.
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
@@ -30,7 +31,18 @@ class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 const noSubscribe = () => () => {};
 
-/** The scene only mounts when the check in the document head found working WebGL. */
+/** The scene, until it proves too slow for this machine (then the page shows SceneNotice). */
+function GuardedScene() {
+  const tooSlow = useFrameRateGuard();
+  if (tooSlow) return null;
+  return (
+    <SceneBoundary>
+      <Scene />
+    </SceneBoundary>
+  );
+}
+
+/** The scene only mounts when the check in the document head found WebGL on a graphics card. */
 export function SceneLoader() {
   const enabled = useSyncExternalStore(
     noSubscribe,
@@ -38,9 +50,5 @@ export function SceneLoader() {
     () => false,
   );
   if (!enabled) return null;
-  return (
-    <SceneBoundary>
-      <Scene />
-    </SceneBoundary>
-  );
+  return <GuardedScene />;
 }
