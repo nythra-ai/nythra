@@ -5,7 +5,7 @@
  * Set it with `node scripts/set-token.mjs <address>`, which checks the address on chain first.
  */
 export const NYTHRA_TOKEN = {
-  contract: "" as string,
+  contract: "0xB48C5d4033F7b3f728b3d9B477d4b58c2D7f31eE" as string,
   symbol: "NYTHRA",
   chain: "Robinhood Chain",
   chainId: 4663,
