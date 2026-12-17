@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { explorerUrl, NYTHRA_TOKEN, ponsUrl, tokenContract } from "@nythra/shared";
 
 // The public site around the 3D landing: header, clickable workspace cards, feature pages and docs.
 const WORKSPACES = [
@@ -136,12 +137,37 @@ test("the sitemap and llms.txt list the workspace pages and the docs", async ({ 
   expect(llms).toContain("/docs/library-and-sharing");
 });
 
-test("the token page: coming soon, and says no token exists yet", async ({ page }) => {
+test("the token page: coming soon before launch, the one official address after", async ({ page, request, context }) => {
+  const contract = tokenContract();
   await page.goto("/token");
   await expect(page.getByRole("heading", { level: 1, name: "$NYTHRA" })).toBeVisible();
-  await expect(page.getByText("Coming soon.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "There is no Nythra token yet" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: "@nythra_run" })).toHaveAttribute("href", "https://x.com/nythra_run");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "@nythra_run" }).first()).toHaveAttribute("href", "https://x.com/nythra_run");
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const llms = await (await request.get("/llms.txt")).text();
+  if (!contract) {
+    await expect(page.getByText("Coming soon.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "There is no Nythra token yet" })).toBeVisible();
+    await expect(page.getByTestId("token-address")).toHaveCount(0);
+    expect(sitemap).not.toContain("/token</loc>");
+    expect(llms).not.toContain("## $NYTHRA");
+    return;
+  }
+  // Launched: the address exactly as configured, copyable, with its first and last characters spelled out.
+  await expect(page.getByText(`Live on ${NYTHRA_TOKEN.chain}.`, { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "There is no Nythra token yet" })).toHaveCount(0);
+  const box = page.getByTestId("token-address");
+  await expect(box.locator("code")).toHaveText(contract);
+  await expect(box).toContainText(`Starts with ${contract.slice(0, 6)} and ends with ${contract.slice(-4)}.`);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByTestId("copy-address").click();
+  await expect(page.getByTestId("copy-address")).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(contract);
+  await expect(main.getByRole("link", { name: "On Pons" })).toHaveAttribute("href", ponsUrl(contract));
+  await expect(main.getByRole("link", { name: `On the ${NYTHRA_TOKEN.chain} explorer` })).toHaveAttribute("href", explorerUrl(contract));
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", new RegExp(contract));
+  expect(sitemap).toContain("/token</loc>");
+  expect(llms).toContain(`The only official contract address is ${contract}`);
 });
 
 test("the footer: every link opens a real page", async ({ page, request }) => {

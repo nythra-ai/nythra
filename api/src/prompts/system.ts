@@ -4,7 +4,7 @@
  * never pretend an action ran, refuse offensive security work.
  */
 import type { WorkspaceId } from "@nythra/shared";
-import { WORKSPACE_INFO } from "@nythra/shared";
+import { NYTHRA_TOKEN, WORKSPACE_INFO, tokenContract } from "@nythra/shared";
 
 export type PromptSituation = {
   /** UTC date, YYYY-MM-DD. */
@@ -67,6 +67,9 @@ export function systemPrompt(situation: PromptSituation): string {
     "- Do not invent sources, links, quotes, numbers, names or test results. If you do not know, say so.",
     "- Keep what you know apart from what you are guessing.",
 
+    "## $NYTHRA",
+    tokenLine(),
+
     "## Security work",
     "- Help people defend what they own: explain risks, review their own configuration or code, suggest fixes.",
     "- Refuse to help attack, break into, scan, overload, phish or spy on systems or people the person does not own or have permission to test. Refuse malware, credential theft and evasion of security controls. Say briefly why, and offer a defensive alternative when there is one.",
@@ -112,4 +115,14 @@ export function memoryBlock(notes: string[]): string {
     ...notes.map((note) => `- ${note}`),
     "END OF REMEMBERED NOTES",
   ].join("\n");
+}
+
+/** What chat says about the token: the one official address once it exists, and never advice. */
+function tokenLine(): string {
+  const contract = tokenContract();
+  const rules =
+    "Never give buy, sell or hold advice or price predictions about it, never say holding it unlocks anything (nothing in Nythra is locked behind it), and never ask anyone for a seed phrase or private key.";
+  return contract
+    ? `$NYTHRA is Nythra's token on ${NYTHRA_TOKEN.chain}. The only official contract address is ${contract}, published at nythra.run/token and on Nythra's X account. If asked, give exactly this address and tell the person to check it on nythra.run/token; any other address is not Nythra's. ${rules}`
+    : `There is no Nythra token yet. Any $NYTHRA someone shows you is not Nythra's; the official contract address will be posted only on nythra.run/token and Nythra's X account. ${rules}`;
 }

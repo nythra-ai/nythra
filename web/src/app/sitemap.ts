@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { WORKSPACES } from "@/components/scene/stage";
 import { DOCS } from "@/content/docs";
+import { tokenContract } from "@nythra/shared";
 import { docsUrl, SITE_URL } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -14,6 +15,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${SITE_URL}/status`, changeFrequency: "daily", priority: 0.3 },
     { url: `${SITE_URL}/bot`, changeFrequency: "yearly", priority: 0.2 },
+    // The token page is listed once there is a token (before that it only says "coming soon").
+    ...(tokenContract() ? [{ url: `${SITE_URL}/token`, changeFrequency: "monthly" as const, priority: 0.4 }] : []),
   ];
 }
 
