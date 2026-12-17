@@ -348,6 +348,8 @@ test("conversations can be renamed and deleted, and only by their owner", async 
   const list = page.getByTestId("conversation-list");
   await expect(list.getByRole("button", { name: "Trip ideas", exact: true })).toBeVisible();
 
+  // Rename and Delete take no room until the row is hovered (or focused), like a person with a mouse sees them.
+  await list.getByRole("button", { name: "Trip ideas", exact: true }).hover();
   await list.getByRole("button", { name: "Rename Trip ideas" }).click();
   await page.getByLabel("New title").fill("Lisbon trip");
   await page.getByRole("button", { name: "Save" }).click();
@@ -359,6 +361,7 @@ test("conversations can be renamed and deleted, and only by their owner", async 
   await expect(page.getByRole("heading", { name: "Lisbon trip" })).toBeVisible();
   await expect(page.getByTestId("user-message")).toHaveText("Hello there");
 
+  await list.getByRole("button", { name: "Old draft", exact: true }).hover();
   await list.getByRole("button", { name: "Delete Old draft" }).click();
   await list.getByRole("group", { name: "Delete Old draft?" }).getByRole("button", { name: "Delete" }).click();
   await expect(list.getByRole("button", { name: "Old draft", exact: true })).toHaveCount(0);

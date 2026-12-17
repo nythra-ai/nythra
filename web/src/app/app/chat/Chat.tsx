@@ -568,7 +568,9 @@ export function Chat() {
                         return part ? (
                           <blockquote className={styles.citeSource} data-testid="cite-source">
                             <span className={styles.citeSourceHead}>
-                              <strong>{part.label}</strong>, as it was sent with your question
+                              <span>
+                                <strong>{part.label}</strong>, as it was sent with your question
+                              </span>
                               <button type="button" className={styles.smallButton} onClick={() => setOpenCite(null)}>
                                 Close
                               </button>
