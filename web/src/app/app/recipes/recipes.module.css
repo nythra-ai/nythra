@@ -1,0 +1,81 @@
+.section {
+  margin-top: 32px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.list,
+.grid {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+  list-style: none;
+}
+
+.grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid rgba(237, 232, 245, 0.12);
+  border-radius: 16px;
+  background: #120d1c;
+}
+
+.where {
+  color: #a79fb8;
+  font-size: 13px;
+}
+
+.cardTitle {
+  font-size: 17px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  flex: 1;
+  color: #cfc8dc;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.template {
+  color: #cfc8dc;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.use {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.select {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(237, 232, 245, 0.18);
+  border-radius: 10px;
+  background: #0b0812;
+  color: #ede8f5;
+  font: inherit;
+  font-size: 14px;
+}

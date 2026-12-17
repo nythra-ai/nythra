@@ -71,10 +71,14 @@ export type {
 } from "./api";
 export { keyWords, normalize, numbersIn, paragraphs, selectPassages, tokenSpans, tokens } from "./text";
 export type { Passage, SourceText, TokenSpan } from "./text";
+export { matchCitation, splitCitations } from "./citations";
+export { compactText, dedupePassages, passageChars, shortenOldTurns } from "./compact";
+export type { CitePiece } from "./citations";
 export { diffLines } from "./diff";
 export type { LineChange } from "./diff";
-export { WATCHED_PACKAGES_MAX, WATCHER_KINDS_WITHOUT_AI, WATCHER_KIND_LABELS } from "./watchers";
+export { BRIEFING_TOPICS, WATCHED_PACKAGES_MAX, WATCHER_KINDS_WITHOUT_AI, WATCHER_KIND_LABELS } from "./watchers";
 export type {
+  BriefingItem,
   CreateWatcherRequest,
   InboxResponse,
   WatcherConfig,
@@ -104,3 +108,16 @@ export { REPORT_KINDS, REPORT_LIMITS } from "./reports";
 export type { AdminReport, ReportKind } from "./reports";
 export { analyzeTools, canonicalTools, toolsFingerprint, toolsFromJson } from "./mcp";
 export type { McpTool } from "./mcp";
+export {
+  MEMORY_TEXT_LIMITS,
+  RECIPE_TARGETS,
+  RECIPE_TARGET_LABELS,
+  RECIPE_TEMPLATE_CHARS,
+  RECIPE_TEXT_LIMITS,
+  checkMemoryNote,
+  checkRecipe,
+  fillRecipe,
+  isRecipeTarget,
+  recipeBlanks,
+} from "./recipes";
+export type { MemoryNote, MemoryResponse, Recipe, RecipeTarget, RecipesResponse, SaveRecipeRequest } from "./recipes";

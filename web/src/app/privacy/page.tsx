@@ -41,7 +41,8 @@ export default function PrivacyPage() {
           keeps the package names and versions you gave it, and the advisories found for them.
         </li>
         <li>Results you save to your Library, and the share links you make (only a fingerprint of each link is kept).</li>
-        <li>Your task settings, and today&apos;s counters for the daily limits.</li>
+        <li>Your recipes, and the notes you ask Nythra to remember (sent with your chat questions while memory is on).</li>
+        <li>Your task and memory settings, and today&apos;s counters for the daily limits.</li>
         <li>Problems you report through the report form.</li>
       </ul>
       <p>
@@ -64,16 +65,16 @@ export default function PrivacyPage() {
       <h2>What is sent to an AI model, and to other services</h2>
       <p>AI answers come from models reached through OpenRouter. Only what a feature needs is sent:</p>
       <ul>
-        <li>Chat: your messages and the material you attached.</li>
+        <li>Chat: your messages, the material you attached, and the notes you asked Nythra to remember (while memory is on).</li>
         <li>Research Desk: your question, and passages from the public pages it read.</li>
         <li>File Lab: your question, the column names and at most five sample rows (you see exactly what was sent); text passages only after you press the button.</li>
         <li>Design Review: the screenshot and what you said it is for.</li>
-        <li>Watchers: the lines that changed on a watched page, to summarize them.</li>
+        <li>Watchers: the lines that changed on a watched page, to summarize them, and for a Trend Briefing the text of the news articles found for its topics.</li>
       </ul>
       <p>Other services Nythra uses:</p>
       <ul>
         <li>Cloudflare hosts Nythra and its database, and may keep short-lived technical request logs.</li>
-        <li>Tavily runs web searches for Research Desk and news watchers (the search words only).</li>
+        <li>Tavily runs web searches for Research Desk, news watchers and Trend Briefings (the search words only).</li>
         <li>OSV.dev is asked by Nythra&apos;s server about the package names and versions of a dependency watcher, on its schedule.</li>
         <li>Google PageSpeed Insights measures speed in Visibility Check, when that is switched on (the page address only).</li>
         <li>Shield&apos;s dependency and CI/CD checks ask OSV.dev, the npm registry and GitHub directly from your browser.</li>

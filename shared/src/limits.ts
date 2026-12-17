@@ -103,6 +103,14 @@ export const LIMITS = {
     /** Largest saved result, in bytes of JSON (kept small: saving and verifying must fit the Workers free CPU limit). */
     maxItemBytes: 256 * 1024,
   },
+  recipes: {
+    /** Recipes one browser can keep (the built-in ones do not count). */
+    perBrowser: 30,
+  },
+  memory: {
+    /** Notes Nythra can remember for one browser. */
+    perBrowser: 30,
+  },
   browserLinks: {
     /** How long a code to link another browser stays valid, in minutes. */
     codeMinutes: 10,

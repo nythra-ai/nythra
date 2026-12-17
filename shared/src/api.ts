@@ -172,6 +172,8 @@ export type ChatStreamEvent =
       model: string;
       modelLabel: string;
       mode: "normal" | "cheaper" | "low-power";
+      /** How many notes from "What Nythra remembers" went with this question (0 when memory is off). */
+      memories?: number;
     }
   | { type: "delta"; text: string }
   | {

@@ -55,7 +55,7 @@ test("Pause is instant; Unpause needs two guardians (no timelock); only admins a
   await statusView.goto("/status");
   await expect(statusView.getByTestId("status-api")).toHaveAttribute("data-ok", "yes");
   await expect(statusView.getByTestId("status-paused")).toHaveAttribute("data-paused", "no");
-  await expect(statusView.getByTestId("status-workspace")).toHaveCount(6);
+  await expect(statusView.getByTestId("status-workspace")).toHaveCount(8);
 
   const admin = await as(browser, ADMIN_EMAIL);
   expect((await call(admin.page, "POST", "/api/admin/pause", { paused: true })).status).toBe(200);

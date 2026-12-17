@@ -28,6 +28,7 @@ import { cleanUp, isHousekeepingRun } from "./tasks/cleanup";
 import { dispatchDue } from "./watchers/workflow";
 import { watchers } from "./routes/watchers";
 import { trade } from "./routes/trade";
+import { recipes } from "./routes/recipes";
 import { docsAddress } from "./docs-site";
 
 export { TaskWorkflow } from "./tasks/workflow";
@@ -123,6 +124,7 @@ api.route("/", library);
 api.route("/", reports);
 api.route("/", browserLink);
 api.route("/", trade);
+api.route("/", recipes);
 api.route("/admin", admin);
 api.route("/guardian", guardian);
 api.route("/dev", dev);

@@ -11,6 +11,7 @@ import { parseInput } from "../tasks/store";
 import type { WatcherDraft } from "./config";
 import { SCHEDULE_MS } from "./config";
 import { advisoriesSnapshot, healthSnapshot } from "./health";
+import { BRIEFING_ARTICLES, BRIEFING_TOKENS, snapshotTarget } from "./briefing";
 import { normalizeSnapshot } from "./normalize";
 import { targetsOf } from "./store";
 
@@ -53,6 +54,19 @@ export function watcherSteps(draft: WatcherDraft): PlannedStep[] {
       instruction: null,
       ref: 0,
     });
+  } else if ("topics" in draft.config) {
+    draft.config.topics.forEach((topic, index) => {
+      steps.push({
+        title: `Search the news for “${topic}”`,
+        detail: "Checks that the news search finds articles on this topic. Nothing is noted as seen, so the first briefing covers this week's news.",
+        action: "watch-briefing",
+        resources: [{ kind: "web", query: topic }],
+        usesAi: false,
+        optional: false,
+        instruction: null,
+        ref: index,
+      });
+    });
   } else if ("packages" in draft.config) {
     const count = draft.config.packages.length;
     steps.push({
@@ -83,9 +97,11 @@ export function watcherSteps(draft: WatcherDraft): PlannedStep[] {
   steps.push({
     title: "Start watching",
     detail:
-      "urls" in draft.config || "topic" in draft.config
-        ? `Checks ${draft.schedule === "daily" ? "every day" : "every week"}. When something meaningful changes, Nythra summarizes the change and adds it to your inbox.`
-        : `Checks ${draft.schedule === "daily" ? "every day" : "every week"}, without any AI. When something changes, the new and fixed items go to your inbox.`,
+      "topics" in draft.config
+        ? `The first briefing is written within about 15 minutes, then ${draft.schedule === "daily" ? "every day" : "every week"}. Nythra writes short lines from the new articles; each one cites an article and is checked against its text before it reaches your inbox.`
+        : "urls" in draft.config || "topic" in draft.config
+          ? `Checks ${draft.schedule === "daily" ? "every day" : "every week"}. When something meaningful changes, Nythra summarizes the change and adds it to your inbox.`
+          : `Checks ${draft.schedule === "daily" ? "every day" : "every week"}, without any AI. When something changes, the new and fixed items go to your inbox.`,
     action: "watch-activate",
     resources: [],
     usesAi: false,
@@ -99,6 +115,12 @@ export function watcherSteps(draft: WatcherDraft): PlannedStep[] {
 /** Setup costs nothing; a later check costs an AI summary only when something changed (and never for health or dependency watchers). */
 export function watcherEstimate(draft?: WatcherDraft): TaskEstimate {
   if (draft && ("site" in draft.config || "packages" in draft.config)) return { aiCalls: 0, costUsd: 0, maxCostUsd: 0, quota: 1, perCheckUsd: 0 };
+  if (draft && "topics" in draft.config) {
+    // Up to 12 compacted articles of 1,500 characters in, one briefing out.
+    const model = MODELS.default;
+    const perCheck = (((BRIEFING_ARTICLES.total * BRIEFING_ARTICLES.chars) / 4 + 600) * model.inputPerMillion + BRIEFING_TOKENS * model.outputPerMillion) / 1_000_000;
+    return { aiCalls: 0, costUsd: 0, maxCostUsd: 0, quota: 1, perCheckUsd: Math.round(perCheck * 10000) / 10000 };
+  }
   const model = MODELS.default;
   const perCheck = (1300 * model.inputPerMillion + SUMMARY_TOKENS * model.outputPerMillion) / 1_000_000;
   return { aiCalls: 0, costUsd: 0, maxCostUsd: 0, quota: 1, perCheckUsd: Math.round(perCheck * 10000) / 10000 };
@@ -108,6 +130,7 @@ export function watcherSources(draft: WatcherDraft): TaskResource[] {
   if ("topic" in draft.config) return [{ kind: "web", query: draft.config.topic }];
   if ("site" in draft.config) return [{ kind: "site", url: draft.config.site, host: new URL(draft.config.site).hostname }];
   if ("packages" in draft.config) return [];
+  if ("topics" in draft.config) return draft.config.topics.map((topic) => ({ kind: "web" as const, query: topic }));
   return draft.config.urls.map((url) => ({ kind: "site" as const, url, host: new URL(url).hostname }));
 }
 
@@ -205,6 +228,31 @@ export async function watcherSetupStep(context: ResearchStepContext): Promise<St
     };
   }
 
+  if (row.action === "watch-briefing") {
+    const topic = "topics" in draft.config ? draft.config.topics[row.ref ?? 0] : undefined;
+    if (!topic) return { kind: "failed", error: "This step has no topic.", ...NO_COST };
+    const { cached, response } = await tavilySearch(gateFor(ctx, config, task), "watcher.briefing", {
+      query: topic,
+      topic: "news",
+      timeRange: "week",
+      maxResults: 8,
+      includeDomains: permissions.allowedSites.slice(0, 20),
+      excludeDomains: permissions.blockedSites.slice(0, 20),
+    });
+    // Nothing is marked as seen: the first briefing covers this week's articles.
+    const content = "[]";
+    const snapshot: Snapshot = { target: snapshotTarget(topic), content, hash: await sha256Hex(content), title: topic };
+    return {
+      kind: "done",
+      output: JSON.stringify(snapshot),
+      summary: response.results.length
+        ? `${response.results.length} article${response.results.length === 1 ? "" : "s"} on this topic this week.`
+        : "No articles on this topic this week yet; the briefing will include it when there are.",
+      trail: [{ kind: "search", query: topic, results: response.results.length, cached }],
+      ...NO_COST,
+    };
+  }
+
   if (row.action === "watch-activate") {
     const snapshots = steps
       .filter((step) => step.idx < row.idx && step.status === "done" && step.output)
@@ -214,6 +262,8 @@ export async function watcherSetupStep(context: ResearchStepContext): Promise<St
     const now = Date.now();
     const limit = config.limits.user.activeWatchers;
     const db = ctx.env.DB;
+    // A briefing's first edition comes at the next scheduled round (within 15 minutes); others wait a full period.
+    const firstRun = "topics" in draft.config ? now : now + SCHEDULE_MS[draft.schedule];
     // The limit is checked in the same statement that adds the watcher.
     const insert = await db
       .prepare(
@@ -221,7 +271,7 @@ export async function watcherSetupStep(context: ResearchStepContext): Promise<St
          SELECT ?1, ?13, ?2, ?3, ?4, ?5, ?6, 'active', ?7, ?8, ?9, ?10, ?11, ?11, 'Watching; no check yet'
          WHERE (SELECT COUNT(*) FROM watchers WHERE owner = ?13 AND status = 'active') < ?12`,
       )
-      .bind(id, task.user_id, draft.name, draft.kind, JSON.stringify(draft.config), draft.schedule, task.permissions, task.email_updates, now + SCHEDULE_MS[draft.schedule], task.id, now, limit, task.owner)
+      .bind(id, task.user_id, draft.name, draft.kind, JSON.stringify(draft.config), draft.schedule, task.permissions, task.email_updates, firstRun, task.id, now, limit, task.owner)
       .run();
     if (!insert.meta.changes) {
       return { kind: "blocked", error: `You already have ${limit} active watchers. Pause or delete one, then resume this task.` };
@@ -234,6 +284,14 @@ export async function watcherSetupStep(context: ResearchStepContext): Promise<St
       ),
     );
     const next = new Date(now + SCHEDULE_MS[draft.schedule]).toISOString().replace("T", " ").slice(0, 16);
+    if ("topics" in draft.config) {
+      return {
+        kind: "done",
+        output: `## Trend Briefing “${draft.name}” is on\n\nThe first briefing reaches your [inbox](/app/inbox) within about 15 minutes, then ${draft.schedule === "daily" ? "one every day" : "one every week"}. Manage it on the [Watchers](/app/watchers?id=${id}) page.`,
+        summary: `Trend Briefing “${draft.name}” is on. First briefing within about 15 minutes.`,
+        ...NO_COST,
+      };
+    }
     return {
       kind: "done",
       output: `## Watcher “${draft.name}” is on\n\nIt checks ${draft.schedule === "daily" ? "every day" : "every week"}; the first check is on ${next} UTC. Changes appear in your [inbox](/app/inbox)${task.email_updates ? " and by email" : ""}. Manage it on the [Watchers](/app/watchers?id=${id}) page.`,

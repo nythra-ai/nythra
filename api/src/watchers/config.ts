@@ -1,4 +1,4 @@
-import { WATCHED_PACKAGES_MAX } from "@nythra/shared";
+import { BRIEFING_TOPICS, WATCHED_PACKAGES_MAX } from "@nythra/shared";
 import type { CreateWatcherRequest, WatchedPackage, WatcherConfig, WatcherKind, WatcherSchedule } from "@nythra/shared";
 import { openableUrl, safeSelector } from "../research/fetch-page";
 
@@ -18,6 +18,20 @@ export function parseWatcherRequest(value: unknown, maxUrls: number, testHosts: 
     const topic = typeof body.topic === "string" ? body.topic.replace(/\s+/g, " ").trim() : "";
     if (topic.length < 3 || topic.length > 120) return "Write a news topic of 3 to 120 characters.";
     return { kind: "news", name: name || `News: ${topic}`, schedule: body.schedule, config: { topic } };
+  }
+  if (body.kind === "briefing") {
+    const list = Array.isArray(body.topics) ? body.topics : [];
+    const topics: string[] = [];
+    for (const item of list) {
+      const topic = typeof item === "string" ? item.replace(/\s+/g, " ").trim() : "";
+      if (!topic) continue;
+      if (topic.length < 3 || topic.length > BRIEFING_TOPICS.chars) return `Write each topic in 3 to ${BRIEFING_TOPICS.chars} characters.`;
+      if (!topics.some((other) => other.toLowerCase() === topic.toLowerCase())) topics.push(topic);
+    }
+    if (topics.length < BRIEFING_TOPICS.min || topics.length > BRIEFING_TOPICS.max) {
+      return `A Trend Briefing follows ${BRIEFING_TOPICS.min} to ${BRIEFING_TOPICS.max} different topics.`;
+    }
+    return { kind: "briefing", name: name || `Briefing: ${topics.join(", ")}`.slice(0, 80), schedule: body.schedule, config: { topics } };
   }
   if (body.kind === "site-health") {
     const raw = typeof body.site === "string" ? body.site.trim() : "";

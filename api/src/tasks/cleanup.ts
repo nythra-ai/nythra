@@ -24,6 +24,8 @@ export async function cleanUp(env: Bindings, now = Date.now()): Promise<void> {
     db.prepare(`DELETE FROM conversations WHERE ${stale("owner", "updated_at")}`).bind(before),
     db.prepare(`DELETE FROM browser_prefs WHERE ${stale("owner", "updated_at")}`).bind(before),
     db.prepare(`DELETE FROM reports WHERE ${stale()}`).bind(before),
+    db.prepare(`DELETE FROM recipes WHERE ${stale("owner", "updated_at")}`).bind(before),
+    db.prepare(`DELETE FROM memories WHERE ${stale("owner", "updated_at")}`).bind(before),
     db.prepare("DELETE FROM browsers WHERE last_seen_at < ?1").bind(before),
   ]);
   await pruneRateLimits(db, now);

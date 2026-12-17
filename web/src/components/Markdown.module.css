@@ -114,3 +114,37 @@
   border-color: rgba(237, 232, 245, 0.5);
   outline: none;
 }
+
+/* "[Page 14]" in an answer about a file: opens the part it points to. */
+.cite {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 0 8px;
+  border: 1px solid rgba(185, 166, 240, 0.45);
+  border-radius: 999px;
+  background: rgba(185, 166, 240, 0.08);
+  color: var(--lavender);
+  font: 12px/1.7 var(--font-mono), monospace;
+  cursor: pointer;
+  vertical-align: 1px;
+}
+
+.cite:hover {
+  background: rgba(185, 166, 240, 0.16);
+}
+
+.cite:focus-visible {
+  outline: 2px solid var(--lavender);
+  outline-offset: 2px;
+}
+
+.citeMissing {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 0 8px;
+  border: 1px dashed rgba(242, 207, 107, 0.6);
+  border-radius: 999px;
+  color: #f2cf6b;
+  font: 12px/1.7 var(--font-mono), monospace;
+  vertical-align: 1px;
+}

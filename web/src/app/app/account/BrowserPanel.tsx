@@ -5,6 +5,7 @@ import { DELETE_CONFIRMATION, LIMITS } from "@nythra/shared";
 import { apiPost } from "@/lib/api";
 import styles from "../app.module.css";
 import { LinkBrowser } from "./LinkBrowser";
+import { MemoryPanel } from "./MemoryPanel";
 import { TaskSettings } from "./TaskSettings";
 
 /**
@@ -35,13 +36,15 @@ export function BrowserPanel() {
           <h2 id="browser-title">Your data lives in this browser</h2>
         </div>
         <p className={styles.cardText}>
-          Nythra has no sign-up. Your conversations, tasks, watchers and saved results belong to this browser. They stay while you keep
+          Nythra has no sign-up. Your conversations, tasks, watchers, saved results, recipes and remembered notes belong to this browser. They stay while you keep
           using Nythra here, and are deleted automatically after {LIMITS.tasks.inactiveDays} days without a visit. Another browser or device
           starts empty unless you link it below, and clearing this site&apos;s cookies starts over too.
         </p>
       </section>
 
       <LinkBrowser />
+
+      <MemoryPanel />
 
       <TaskSettings />
 
@@ -56,7 +59,7 @@ export function BrowserPanel() {
         ) : (
           <>
             <p className={styles.cardText}>
-              This permanently deletes every conversation, task, watcher, inbox message and saved result from this browser, and from any
+              This permanently deletes every conversation, task, watcher, inbox message, saved result, recipe and remembered note from this browser, and from any
               browser linked to it, turns off its share links and stops anything still running. It cannot be undone.
             </p>
             <form className={styles.form} onSubmit={deleteEverything}>

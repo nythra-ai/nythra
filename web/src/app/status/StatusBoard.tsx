@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PublicStatusResponse } from "@nythra/shared";
+import { WORKSPACE_IDS, WORKSPACE_INFO, type PublicStatusResponse } from "@nythra/shared";
 import { apiGet } from "@/lib/api";
 import styles from "../public.module.css";
 
@@ -11,6 +11,15 @@ const MODE: Record<PublicStatusResponse["mode"], string> = {
   "low-power": "Low-power: free model (today's AI budget is used up)",
 };
 const STATE: Record<string, string> = { operational: "Working", degraded: "Limited", unavailable: "Unavailable" };
+
+/** Shown until the first answer: the same rows, so nothing moves when the live values arrive. */
+const PLACEHOLDER_WORKSPACES = WORKSPACE_IDS.filter((id) => WORKSPACE_INFO[id].live).map((id) => ({
+  id,
+  name: WORKSPACE_INFO[id].name,
+  state: "checking",
+  note: undefined as string | undefined,
+}));
+const CHECKING = "Checking…";
 
 export function StatusBoard() {
   const [data, setData] = useState<PublicStatusResponse | null>(null);
@@ -40,39 +49,51 @@ export function StatusBoard() {
         <p className={styles.unavailable}>The API could not be reached: {error}</p>
       </section>
     );
-  if (!data) return <p className={styles.muted}>Checking…</p>;
 
+  const workspaces = data?.workspaces ?? PLACEHOLDER_WORKSPACES;
   return (
     <>
-      <section className={styles.section} aria-labelledby="system-title">
+      <section className={styles.section} aria-labelledby="system-title" aria-busy={!data}>
         <h2 id="system-title">System</h2>
         <ul className={`${styles.card} ${styles.rows}`}>
-          <li className={styles.row} data-testid="status-api" data-ok={data.api.ok ? "yes" : "no"}>
+          <li className={styles.row} data-testid="status-api" data-ok={data ? (data.api.ok ? "yes" : "no") : undefined}>
             <span>API and database</span>
-            <span className={`${styles.state} ${data.api.ok ? styles.operational : styles.unavailable}`}>
-              {data.api.ok ? `Working (${data.api.databaseMs} ms)` : "Database not answering"}
-            </span>
+            {data ? (
+              <span className={`${styles.state} ${data.api.ok ? styles.operational : styles.unavailable}`}>
+                {data.api.ok ? `Working (${data.api.databaseMs} ms)` : "Database not answering"}
+              </span>
+            ) : (
+              <span className={`${styles.state} ${styles.muted}`}>{CHECKING}</span>
+            )}
           </li>
-          <li className={styles.row} data-testid="status-paused" data-paused={data.paused ? "yes" : "no"}>
+          <li className={styles.row} data-testid="status-paused" data-paused={data ? (data.paused ? "yes" : "no") : undefined}>
             <span>Paid calls (AI and web search)</span>
-            <span className={`${styles.state} ${data.paused ? styles.unavailable : styles.operational}`}>
-              {data.paused ? `Paused by the operators${data.pausedSince ? ` since ${new Date(data.pausedSince).toLocaleString("en")}` : ""}` : "Running"}
-            </span>
+            {data ? (
+              <span className={`${styles.state} ${data.paused ? styles.unavailable : styles.operational}`}>
+                {data.paused ? `Paused by the operators${data.pausedSince ? ` since ${new Date(data.pausedSince).toLocaleString("en")}` : ""}` : "Running"}
+              </span>
+            ) : (
+              <span className={`${styles.state} ${styles.muted}`}>{CHECKING}</span>
+            )}
           </li>
-          <li className={styles.row} data-testid="status-mode" data-mode={data.mode}>
+          <li className={styles.row} data-testid="status-mode" data-mode={data?.mode}>
             <span>AI model mode</span>
-            <span className={`${styles.state} ${data.mode === "normal" ? styles.operational : styles.degraded}`}>{MODE[data.mode]}</span>
+            {data ? (
+              <span className={`${styles.state} ${data.mode === "normal" ? styles.operational : styles.degraded}`}>{MODE[data.mode]}</span>
+            ) : (
+              <span className={`${styles.state} ${styles.muted}`}>{CHECKING}</span>
+            )}
           </li>
         </ul>
       </section>
 
-      <section className={styles.section} aria-labelledby="workspaces-title">
+      <section className={styles.section} aria-labelledby="workspaces-title" aria-busy={!data}>
         <h2 id="workspaces-title">Workspaces</h2>
         <ul className={`${styles.card} ${styles.rows}`}>
-          {data.workspaces.map((workspace) => (
-            <li key={workspace.id} className={styles.row} data-testid="status-workspace" data-id={workspace.id} data-state={workspace.state}>
+          {workspaces.map((workspace) => (
+            <li key={workspace.id} className={styles.row} data-testid="status-workspace" data-id={workspace.id} data-state={data ? workspace.state : undefined}>
               <span>{workspace.name}</span>
-              <span className={`${styles.state} ${styles[workspace.state]}`}>{STATE[workspace.state]}</span>
+              <span className={`${styles.state} ${data ? styles[workspace.state] : styles.muted}`}>{data ? STATE[workspace.state] : CHECKING}</span>
               {workspace.note && <span className={styles.note}>{workspace.note}</span>}
             </li>
           ))}
@@ -81,7 +102,9 @@ export function StatusBoard() {
 
       <section className={styles.section} aria-labelledby="incidents-title">
         <h2 id="incidents-title">Incidents in the last 30 days</h2>
-        {data.incidents.length === 0 ? (
+        {!data ? (
+          <p className={styles.muted}>{CHECKING}</p>
+        ) : data.incidents.length === 0 ? (
           <p className={styles.muted} data-testid="status-no-incidents">
             None.
           </p>
@@ -99,7 +122,9 @@ export function StatusBoard() {
         )}
       </section>
       <p className={styles.muted}>
-        Version {data.api.version} · checked {new Date(data.checkedAt).toLocaleString("en")} · refreshes every minute
+        {data
+          ? `Version ${data.api.version} · checked ${new Date(data.checkedAt).toLocaleString("en")} · refreshes every minute`
+          : "Reading the live state…"}
       </p>
     </>
   );

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { WATCHER_KIND_LABELS } from "@nythra/shared";
+import { BRIEFING_TOPICS, WATCHER_KIND_LABELS } from "@nythra/shared";
 import type { MeResponse, TaskResponse, WatchedPackage, WatcherConfig, WatcherKind, WatcherResponse, WatcherSchedule, WatcherSummary, WatchersResponse } from "@nythra/shared";
 import { apiGet, apiSend } from "@/lib/api";
 import { parseManifest } from "@/lib/shield/deps";
+import { clearRecipe, peekRecipe } from "@/lib/recipe-handoff";
 import { takeWatchHandoff } from "@/lib/watch-handoff";
 import { EventCard } from "../inbox/EventCard";
 import { TaskView } from "../tasks/Tasks";
@@ -17,6 +18,7 @@ export function watchedText(config: WatcherConfig): string {
   if ("topic" in config) return `News on “${config.topic}”`;
   if ("site" in config) return `The health of ${config.site} (SEO and security)`;
   if ("packages" in config) return `${config.packages.length} packages from ${config.source}, for new advisories`;
+  if ("topics" in config) return `A briefing on ${config.topics.map((topic) => `“${topic}”`).join(", ")}`;
   return `${config.urls.join(", ")}${config.selector ? ` (only “${config.selector}”)` : ""}`;
 }
 
@@ -111,19 +113,30 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
   const router = useRouter();
   const params = useSearchParams();
   const initial = WATCHER_PRESETS[params.get("preset") as WatcherPreset] ?? null;
-  // From a Visibility report (?kind=site-health&site=…) or a Dependency Check (packages handed over in this tab).
-  const askedKind = params.get("kind");
+  // A recipe (handed over in this tab) fills the form; so do a Visibility report (?kind=site-health&site=…)
+  // and a Dependency Check (packages handed over in this tab).
+  const [recipe] = useState(() => (params.get("recipe") ? peekRecipe("watchers") : null));
+  useEffect(() => {
+    if (recipe) clearRecipe();
+  }, [recipe]);
+  const askedKind = recipe?.kind ?? params.get("kind");
   const [handoff] = useState(() => (askedKind === "dependencies" ? takeWatchHandoff() : null));
-  const [kind, setKind] = useState<WatcherKind>(initial?.kind ?? (askedKind === "site-health" || askedKind === "dependencies" || askedKind === "news" ? askedKind : "page"));
-  const [site, setSite] = useState<string>(params.get("site") ?? "");
+  const [kind, setKind] = useState<WatcherKind>(
+    initial?.kind ?? (askedKind && askedKind in WATCHER_KIND_LABELS ? (askedKind as WatcherKind) : "page"),
+  );
+  const [site, setSite] = useState<string>(recipe?.site ?? params.get("site") ?? "");
+  const [topics, setTopics] = useState<string>((recipe?.topics ?? []).join("\n"));
   const [packages, setPackages] = useState<WatchedPackage[] | null>(handoff?.packages ?? null);
   const [source, setSource] = useState<string>(handoff?.source ?? "");
   const [fileNote, setFileNote] = useState<string | null>(null);
-  const [urls, setUrls] = useState<string>(initial?.urls ?? "");
+  const [urls, setUrls] = useState<string>(initial?.urls ?? (recipe?.urls ?? []).join("\n"));
   const [selector, setSelector] = useState("");
-  const [topic, setTopic] = useState<string>(initial?.topic ?? (askedKind === "news" ? (params.get("topic") ?? "").slice(0, 120) : ""));
-  const [name, setName] = useState<string>(initial?.name ?? "");
-  const [schedule, setSchedule] = useState<WatcherSchedule>(initial?.schedule ?? (askedKind === "site-health" || askedKind === "dependencies" ? "weekly" : "daily"));
+  const [topic, setTopic] = useState<string>(initial?.topic ?? recipe?.topic ?? (askedKind === "news" ? (params.get("topic") ?? "").slice(0, 120) : ""));
+  const [name, setName] = useState<string>(initial?.name ?? recipe?.name ?? "");
+  const [schedule, setSchedule] = useState<WatcherSchedule>(
+    initial?.schedule ?? recipe?.schedule ?? (askedKind === "site-health" || askedKind === "dependencies" || askedKind === "briefing" ? "weekly" : "daily"),
+  );
+  const [scheduleChosen, setScheduleChosen] = useState(Boolean(initial?.schedule ?? recipe?.schedule));
   function applyPreset(id: WatcherPreset) {
     const preset = WATCHER_PRESETS[id];
     setKind(preset.kind);
@@ -143,6 +156,8 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
     const watcher =
       kind === "news"
         ? { kind, topic, schedule, name: name || undefined }
+        : kind === "briefing"
+          ? { kind, topics: topics.split("\n").map((line) => line.trim()).filter(Boolean), schedule, name: name || undefined }
         : kind === "site-health"
           ? { kind, site, schedule, name: name || undefined }
           : kind === "dependencies"
@@ -173,7 +188,17 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
         <legend className={styles.label}>What to watch</legend>
         {(Object.keys(WATCHER_KIND_LABELS) as WatcherKind[]).map((option) => (
           <label key={option} className={styles.radio}>
-            <input type="radio" name="kind" value={option} checked={kind === option} onChange={() => setKind(option)} />
+            <input
+              type="radio"
+              name="kind"
+              value={option}
+              checked={kind === option}
+              onChange={() => {
+                setKind(option);
+                // Until the person picks a schedule: weekly suits briefings and health checks, daily the rest.
+                if (!scheduleChosen) setSchedule(option === "briefing" || option === "site-health" || option === "dependencies" ? "weekly" : "daily");
+              }}
+            />
             {WATCHER_KIND_LABELS[option]}
           </label>
         ))}
@@ -217,6 +242,24 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
           </p>
           {fileNote && <p className={styles.note}>{fileNote}</p>}
         </>
+      ) : kind === "briefing" ? (
+        <>
+          <label className={styles.label} htmlFor="watch-topics">
+            Topics ({BRIEFING_TOPICS.min} to {BRIEFING_TOPICS.max}, one per line)
+          </label>
+          <textarea
+            id="watch-topics"
+            className={styles.textarea}
+            rows={4}
+            value={topics}
+            onChange={(event) => setTopics(event.target.value)}
+            placeholder={"battery storage\nheat pumps\ncarbon prices in Europe"}
+          />
+          <p className={styles.note}>
+            Each briefing searches the news on every topic, writes a few short lines from the new articles, and checks every line against the text of the
+            article it cites. Lines that cannot be matched are marked Couldn&apos;t confirm.
+          </p>
+        </>
       ) : kind === "news" ? (
         <>
           <label className={styles.label} htmlFor="watch-topic">
@@ -247,7 +290,15 @@ function NewWatcher({ onPlanned }: { onPlanned?: (id: string) => void }) {
       <label className={styles.label} htmlFor="watch-schedule">
         How often
       </label>
-      <select id="watch-schedule" className={styles.input} value={schedule} onChange={(event) => setSchedule(event.target.value as WatcherSchedule)}>
+      <select
+        id="watch-schedule"
+        className={styles.input}
+        value={schedule}
+        onChange={(event) => {
+          setSchedule(event.target.value as WatcherSchedule);
+          setScheduleChosen(true);
+        }}
+      >
         <option value="daily">Every day</option>
         <option value="weekly">Every week</option>
       </select>

@@ -573,3 +573,70 @@
   border-color: rgba(237, 232, 245, 0.6);
   outline: none;
 }
+
+/* Trend Briefing in the inbox. */
+.briefing {
+  display: grid;
+  gap: 14px;
+}
+
+.briefingTopic {
+  margin: 0 0 6px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 14px;
+}
+
+.briefingItems {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.briefingItems li {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.citation {
+  color: var(--lavender);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.verified,
+.unconfirmed {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.verified {
+  border: 1px solid rgba(159, 227, 180, 0.5);
+  color: #9fe3b4;
+}
+
+.unconfirmed {
+  border: 1px solid rgba(255, 196, 120, 0.5);
+  color: #ffc478;
+}
+
+.evidence summary {
+  color: var(--muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.evidence blockquote {
+  margin: 6px 0 0;
+  padding-left: 12px;
+  border-left: 1px solid rgba(237, 232, 245, 0.2);
+  color: var(--muted);
+  font-size: 13px;
+}

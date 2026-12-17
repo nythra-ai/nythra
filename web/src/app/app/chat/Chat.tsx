@@ -11,10 +11,11 @@ import type {
   ConversationSummary,
   ConversationsResponse,
 } from "@nythra/shared";
-import { CHAT_LIMITS, WORKSPACE_INFO, isWorkspaceId } from "@nythra/shared";
+import { CHAT_LIMITS, MEMORY_TEXT_LIMITS, WORKSPACE_INFO, isWorkspaceId } from "@nythra/shared";
 import { Markdown } from "@/components/Markdown";
 import { apiGet, apiSend } from "@/lib/api";
 import { takePendingAttachment, type PendingAttachment } from "@/lib/chat-context";
+import { clearRecipe, peekRecipe } from "@/lib/recipe-handoff";
 import { streamChat } from "@/lib/chat-stream";
 import { refreshStatus, useStatus } from "@/lib/status";
 import styles from "./chat.module.css";
@@ -26,6 +27,8 @@ type Answer = {
   status: "streaming" | "complete" | "stopped" | "error";
   modelLabel: string | null;
   mode: Mode | null;
+  /** Notes from "What Nythra remembers" sent with the question (live answers only). */
+  memories?: number;
 };
 type Turn = {
   key: string;
@@ -98,6 +101,10 @@ export function Chat() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
+  // The attached part a "[Page 14]" citation in an answer points to, shown under that answer.
+  const [openCite, setOpenCite] = useState<{ turn: string; label: string } | null>(null);
+  // "Remember this" on a message: a note for What Nythra remembers, written by the person (never by Nythra).
+  const [remember, setRemember] = useState<{ turn: string; text: string; state: "editing" | "saving" | "saved" | string } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -115,6 +122,12 @@ export function Chat() {
     (async () => {
       if (cancelled) return;
       setReady(true);
+      const recipe = params.get("recipe") ? peekRecipe("chat") : null;
+      if (recipe) {
+        clearRecipe();
+        setInput(recipe.prompt.slice(0, CHAT_LIMITS.messageChars));
+        inputRef.current?.focus();
+      }
       const pending = params.get("attach") ? takePendingAttachment() : null;
       if (pending && isWorkspaceId(pending.workspace)) {
         setAttachment(pending);
@@ -218,6 +231,7 @@ export function Chat() {
           id: event.assistantMessageId,
           modelLabel: event.modelLabel,
           mode: event.mode,
+          memories: event.memories ?? 0,
         }));
       } else if (event.type === "delta") {
         updateLastAnswer(key, (answer) => ({ ...answer, content: answer.content + event.text }));
@@ -486,16 +500,83 @@ export function Chat() {
                     </details>
                   )}
                 </div>
+                {remember?.turn === turn.key ? (
+                  remember.state === "saved" ? (
+                    <p className={styles.rememberNote} role="status" data-testid="remembered">
+                      Remembered. Nythra will keep this in mind in every chat.{" "}
+                      <a href="/app/account#memory">See what Nythra remembers</a>
+                    </p>
+                  ) : (
+                    <form
+                      className={styles.rememberForm}
+                      onSubmit={async (event) => {
+                        event.preventDefault();
+                        setRemember({ ...remember, state: "saving" });
+                        const result = await apiSend("POST", "/memory", { text: remember.text });
+                        setRemember({ ...remember, state: result.ok ? "saved" : result.error });
+                      }}
+                    >
+                      <label className="sr-only" htmlFor={`remember-${turn.key}`}>
+                        Note to remember
+                      </label>
+                      <input
+                        id={`remember-${turn.key}`}
+                        className={styles.rememberInput}
+                        maxLength={MEMORY_TEXT_LIMITS.chars}
+                        value={remember.text}
+                        onChange={(event) => setRemember({ ...remember, text: event.target.value, state: "editing" })}
+                      />
+                      <button type="submit" className={styles.smallButton} disabled={remember.state === "saving"}>
+                        Save note
+                      </button>
+                      <button type="button" className={styles.smallButton} onClick={() => setRemember(null)}>
+                        Cancel
+                      </button>
+                      {remember.state !== "editing" && remember.state !== "saving" && (
+                        <span className={styles.rememberError} role="alert">
+                          {remember.state}
+                        </span>
+                      )}
+                    </form>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.rememberButton}
+                    onClick={() => setRemember({ turn: turn.key, text: turn.content.replace(/\s+/g, " ").trim().slice(0, MEMORY_TEXT_LIMITS.chars), state: "editing" })}
+                  >
+                    Remember this
+                  </button>
+                )}
 
                 {answer && (
                   <div className={styles.answer} data-testid="answer" data-status={answer.status}>
                     {answer.content ? (
-                      <Markdown text={answer.content} />
+                      <Markdown
+                        text={answer.content}
+                        citations={turn.context?.items.map((item) => item.label)}
+                        onCite={(label) => setOpenCite({ turn: turn.key, label })}
+                      />
                     ) : answer.status === "streaming" ? (
                       <p className={styles.thinking}>Thinking…</p>
                     ) : (
                       <p className={styles.muted}>No answer.</p>
                     )}
+                    {openCite?.turn === turn.key &&
+                      (() => {
+                        const part = turn.context?.items.find((item) => item.label === openCite.label);
+                        return part ? (
+                          <blockquote className={styles.citeSource} data-testid="cite-source">
+                            <span className={styles.citeSourceHead}>
+                              <strong>{part.label}</strong>, as it was sent with your question
+                              <button type="button" className={styles.smallButton} onClick={() => setOpenCite(null)}>
+                                Close
+                              </button>
+                            </span>
+                            <span className={styles.citeSourceText}>{part.body}</span>
+                          </blockquote>
+                        ) : null;
+                      })()}
                     <div className={styles.answerFoot}>
                       <span className={styles.meta} data-testid="answer-meta">
                         {answer.status === "streaming"
@@ -508,6 +589,11 @@ export function Chat() {
                                 ? `Answered by ${answer.modelLabel}${MODE_NOTE[answer.mode ?? "normal"]}`
                                 : ""}
                       </span>
+                      {answer.memories ? (
+                        <a className={styles.memoriesUsed} href="/app/account#memory" data-testid="answer-memories">
+                          Used {answer.memories} {answer.memories === 1 ? "note" : "notes"} from What Nythra remembers
+                        </a>
+                      ) : null}
                       {turn.answers.length > 1 && (
                         <span className={styles.versions} role="group" aria-label="Answer versions">
                           <button

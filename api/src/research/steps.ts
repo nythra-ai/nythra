@@ -1,4 +1,4 @@
-import { checkResources, normalizeHost } from "@nythra/shared";
+import { checkResources, compactText, dedupePassages, normalizeHost, passageChars } from "@nythra/shared";
 import type { TaskPermissions, TrailEntry } from "@nythra/shared";
 import type { Config } from "../lib/config";
 import { tavilySearch } from "../lib/tavily";
@@ -12,7 +12,7 @@ import type { Passage } from "./evidence";
 import { withDeadline } from "../lib/deadline";
 import { readPage } from "./fetch-page";
 import type { PageRead } from "./fetch-page";
-import { PASSAGE_BUDGET, READS_PER_QUESTION, REPORT_TOKENS, RESULTS_PER_SEARCH } from "./plan";
+import { PASSAGE_BUDGET, PASSAGE_BUDGET_UNCOMPACTED, READS_PER_QUESTION, REPORT_TOKENS, RESULTS_PER_SEARCH } from "./plan";
 import type { ResearchInput } from "./plan";
 import { buildReport, parseReportDraft, reportMarkdown } from "./report";
 import type { ReadSource } from "./report";
@@ -170,12 +170,23 @@ async function readSources({ ctx, config, task, row, steps, permissions }: Resea
 async function pickPassages({ task, row, steps }: ResearchStepContext): Promise<StepResult> {
   const input = parseInput(task) as ResearchInput;
   const sources = sourcesSoFar(steps, row.idx);
-  const passages = selectPassages(sources, [input.question, ...input.subQuestions.map((sub) => sub.question)], PASSAGE_BUDGET);
+  const questions = [input.question, ...input.subQuestions.map((sub) => sub.question)];
+  // Token saver: pages lose repeated lines and page furniture first, then passages that repeat
+  // another are dropped. What the same step would have sent without it is kept for the trail.
+  const without = passageChars(selectPassages(sources, questions, PASSAGE_BUDGET_UNCOMPACTED));
+  const compacted = sources.map((source) => ({ ...source, text: compactText(source.text, { web: true }) }));
+  const passages = dedupePassages(selectPassages(compacted, questions, PASSAGE_BUDGET));
   const used = new Set(passages.map((passage) => passage.source)).size;
+  const sent = passageChars(passages);
+  const trail: TrailEntry[] =
+    without > sent
+      ? [{ kind: "note", text: `Token saver: ${sent.toLocaleString("en-US")} characters go to the writer instead of ${without.toLocaleString("en-US")} (${Math.round((1 - sent / without) * 100)}% fewer). Repeated lines, menus and repeated passages were left out; no words were changed.` }]
+      : [];
   return {
     kind: "done",
     output: JSON.stringify({ passages }),
     summary: `${passages.length} passage${passages.length === 1 ? "" : "s"} from ${used} of ${sources.length} source${sources.length === 1 ? "" : "s"}.`,
+    trail,
     ...NO_COST,
   };
 }

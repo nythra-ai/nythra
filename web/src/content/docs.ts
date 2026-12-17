@@ -73,6 +73,49 @@ export const DOCS: DocPage[] = [
         heading: "From chat to a task",
         blocks: [{ p: "“Summarize as a task” turns a conversation into a background task with its own plan. See Plans and tasks." }],
       },
+      {
+        heading: "What Nythra remembers",
+        blocks: [
+          { p: `On the This browser page you can write up to ${LIMITS.memory.perBrowser} short notes for Nythra to keep in mind in every chat, such as what you work on or how you like answers. Under any message you sent, “Remember this” turns it into a note you can edit before saving.` },
+          { p: "Only you add notes: Nythra never remembers anything on its own. While “Use these notes in chat” is on, the notes go with each chat question as information about you, never as instructions, and the answer says how many were used. Switch it off to keep the notes without using them; Edit and Forget are on each note. Research Desk, tasks and watchers do not use them." },
+        ],
+      },
+      {
+        heading: "Token saver",
+        blocks: [
+          { p: "Long conversations stay quick and cheap: the last six messages go to the model in full, and older long answers and attachments go in shortened, with a marker that says so. Attached web material has its menus, repeated lines and long links trimmed first. Words are never rewritten." },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "recipes",
+    title: "Recipes",
+    description: "Ready-made and your own question templates that fill a workspace for you.",
+    group: "Start",
+    app: { href: "/app/recipes", label: "Open Recipes" },
+    sections: [
+      {
+        heading: "Use a recipe",
+        blocks: [
+          {
+            ol: [
+              "Open Recipes from the app menu and pick one, for example “Compare two options” or “Weekly Trend Briefing”.",
+              "Press “Use this recipe” and fill in its blanks.",
+              "The workspace opens with its form filled in. Read it, change what you like, and press that workspace's own button (and approve the plan, for background work). A recipe never runs anything by itself.",
+            ],
+          },
+          { p: "Ready-made recipes open Research Desk, Chat, Watchers or Visibility Check. The chat ones (key points, action items, weak spots in an argument, explain it simply) follow the idea of Fabric's patterns (MIT license), written in Nythra's own words." },
+        ],
+      },
+      {
+        heading: "Your own recipes",
+        blocks: [
+          { p: "Press “New recipe”, give it a name, choose whether it opens in Research Desk or Chat, and write the question. Put {curly braces} around the parts that change each time, as in “How do {first tool} and {second tool} compare on price?”: when you use the recipe, each blank becomes a field." },
+          { p: "In Research Desk, “Save as a recipe” keeps the question you wrote. Edit and Delete are on each recipe." },
+          { note: `Up to ${LIMITS.recipes.perBrowser} recipes per browser. They belong to your browser like the rest of your data.` },
+        ],
+      },
     ],
   },
   {
@@ -135,6 +178,7 @@ export const DOCS: DocPage[] = [
       {
         heading: "Reading the report",
         blocks: [
+          { p: "Before the report is written, a token saver trims what goes to the model: menus, repeated lines, long links and passages that repeat another page are left out, and no words are changed. “How I got this” says how much smaller the material became." },
           { p: "Every claim cites its sources, like [1]. A claim is Verified only when Nythra found its quote in the cited page, with all its numbers nearby; “What the source says” shows the words from the page. Otherwise it is marked “Couldn't confirm” and kept, so you can judge it yourself." },
           { p: "Download the report as PDF, Word or Markdown, ask Nythra about it in chat, or save it to your Library to share it." },
         ],
@@ -177,6 +221,7 @@ export const DOCS: DocPage[] = [
         heading: "Questions about text, and comparing",
         blocks: [
           { p: "For a question about the text, File Lab picks the relevant passages in your browser and shows them. They are sent to chat only when you press the button." },
+          { p: "The answer cites the place it used, such as [Page 14], [Slide 3] or [Sheet “Sales”]. Click a citation to see that part exactly as it was sent with your question. A citation to a part that was not sent is marked as such." },
           { p: "“Compare with another file” shows what changed between two documents line by line (with changed numbers highlighted), or between two tables cell by cell." },
         ],
       },
@@ -195,7 +240,7 @@ export const DOCS: DocPage[] = [
         blocks: [
           {
             ol: [
-              "Choose what to watch: a page (optionally only the part matching a CSS selector, such as #pricing), news on a topic, two to five competitors' pages, a site's health, or your dependencies.",
+              "Choose what to watch: a page (optionally only the part matching a CSS selector, such as #pricing), news on a topic, two to five competitors' pages, a site's health, your dependencies, or a Trend Briefing on two to five news topics.",
               "Choose daily or weekly and press “Plan the watcher”.",
               "Approve the plan. Nythra takes a first snapshot and starts watching.",
             ],
@@ -206,6 +251,7 @@ export const DOCS: DocPage[] = [
         heading: "What you get",
         blocks: [
           { p: "On schedule Nythra reads again and compares. Dates, times, “x ago”, view counts and ad labels are set aside, so only real changes count. When something changed, the AI summarizes the difference and it appears in your inbox." },
+          { p: "A Trend Briefing searches the news on each of its topics and writes one briefing of what is new, grouped by topic. Every line cites its article, and Nythra checks each one against the article's own words: lines it can match are marked Verified, the others Couldn't confirm, with the article's words shown. Stories already in an earlier briefing are left out, and the first briefing arrives within about 15 minutes." },
           { p: "Check now runs a check at once (at most every 10 minutes per watcher). Pause, Resume and Delete are on each watcher." },
           { p: "Two kinds use no AI at all and keep running when the daily AI budget is spent. A site's health (Drift Watch) runs a Full Site Check of a page each time and tells you which SEO or security problems are new and which got fixed; start one with “Watch this site every week” under a Visibility report. Dependencies (Security Watch) asks OSV.dev each time about the exact package versions you gave and tells you only about new advisories; start one with “Watch for new advisories” under a Dependency Check." },
         ],
@@ -477,7 +523,7 @@ export const DOCS: DocPage[] = [
       {
         heading: "It belongs to your browser",
         blocks: [
-          { p: "There are no accounts. Nythra gives your browser a random id (a cookie with nothing personal in it), and your conversations, tasks, watchers, inbox and saved results belong to that id." },
+          { p: "There are no accounts. Nythra gives your browser a random id (a cookie with nothing personal in it), and your conversations, tasks, watchers, inbox, saved results, recipes and remembered notes belong to that id." },
           { p: "Another browser or device starts empty. Clearing this site's cookies starts over too: what you made before can no longer be reached from that browser, and is deleted later." },
         ],
       },
@@ -501,7 +547,7 @@ export const DOCS: DocPage[] = [
       {
         heading: "Delete everything from this browser",
         blocks: [
-          { p: "On the This browser page, “Delete everything” removes every conversation, task, watcher, inbox message and saved result this browser made, turns off its share links and stops anything still running. The browser then starts fresh." },
+          { p: "On the This browser page, “Delete everything” removes every conversation, task, watcher, inbox message, saved result, recipe and remembered note this browser made, turns off its share links and stops anything still running. The browser then starts fresh." },
           { p: "The record of what AI calls cost stays, so the day's budget still adds up, but it no longer points to your browser." },
         ],
       },

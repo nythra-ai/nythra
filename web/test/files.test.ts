@@ -217,3 +217,31 @@ describe("csv, xlsx, charts and diffs", () => {
 function table(): Table {
   return open("example-orders.csv").tables[0]!;
 }
+
+describe("place citations in answers about a file", () => {
+  const labels = ["Page 1", "Page 2", "Part 3: Budget", "Sheet “Orders”"];
+  it("turns cited parts into citations and keeps the text around them", async () => {
+    const { splitCitations } = await import("@nythra/shared");
+    expect(splitCitations("The sunflower was 3.2 metres [Page 2].", labels)).toEqual([
+      { kind: "text", text: "The sunflower was 3.2 metres " },
+      { kind: "cite", label: "Page 2", known: true },
+      { kind: "text", text: "." },
+    ]);
+  });
+  it("matches a part by its number alone, and quotes either way", async () => {
+    const { splitCitations } = await import("@nythra/shared");
+    expect(splitCitations("[Part 3] and [Sheet \"Orders\"]", labels).filter((piece) => piece.kind === "cite")).toEqual([
+      { kind: "cite", label: "Part 3: Budget", known: true },
+      { kind: "cite", label: "Sheet “Orders”", known: true },
+    ]);
+  });
+  it("marks a cited page that was never attached", async () => {
+    const { splitCitations } = await import("@nythra/shared");
+    expect(splitCitations("See [Page 9].", labels)[1]).toEqual({ kind: "cite", label: "Page 9", known: false });
+  });
+  it("leaves ordinary brackets, links and answers without attachments alone", async () => {
+    const { splitCitations } = await import("@nythra/shared");
+    expect(splitCitations("An array [1, 2] and [Page 2](https://example.com)", labels)).toEqual([{ kind: "text", text: "An array [1, 2] and [Page 2](https://example.com)" }]);
+    expect(splitCitations("[Page 2]", [])).toEqual([{ kind: "text", text: "[Page 2]" }]);
+  });
+});

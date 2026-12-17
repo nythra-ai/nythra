@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
-import { CHAT_LIMITS, MODELS, isWorkspaceId } from "@nythra/shared";
+import { CHAT_LIMITS, MODELS, compactText, isWorkspaceId, shortenOldTurns } from "@nythra/shared";
 import type {
   ChatContext,
   ChatMessage as ApiChatMessage,
@@ -20,6 +20,7 @@ import type { ChatMessage } from "../lib/openrouter";
 import { utcDay } from "../lib/time";
 import { contextBlock, systemPrompt } from "../prompts/system";
 import { shieldText } from "../shield/sanitize";
+import { notesForChat } from "./recipes";
 
 export const chat = new Hono<AppEnv>();
 
@@ -51,7 +52,8 @@ export function parseContext(value: unknown): ChatContext | null | "invalid" {
     const raw = cleanText(entry?.body, CHAT_LIMITS.contextChars);
     if (!label || !raw) return "invalid";
     // Attached material comes from outside (a page, a file): it goes through the shield first.
-    const body = shieldText(raw).text || "(Nothing was left after hidden instructions were removed.)";
+    // Token saver (files keep every line): spaces, rules and link addresses only.
+    const body = compactText(shieldText(raw).text) || "(Nothing was left after hidden instructions were removed.)";
     total += label.length + body.length;
     items.push({ label, body });
   }
@@ -193,6 +195,8 @@ async function streamAnswer(
 ) {
   const abort = new AbortController();
   const signedIn = true;
+  // "What Nythra remembers": the browser's own notes, filtered by the shield like any other outside text.
+  const memories = (await notesForChat(c.env.DB, ownerKey(c))).map((note) => shieldText(note).text.trim()).filter(Boolean);
   const call = await startAi(await gateOf(c), {
     feature: "chat",
     role: "default",
@@ -200,12 +204,15 @@ async function streamAnswer(
     quota: "messages",
     signal: abort.signal,
     messages: (mode) => [
-      { role: "system", content: systemPrompt({ today: utcDay(), workspace: options.workspace, mode, signedIn }) },
-      ...(trimHistory(options.turns) as ChatMessage[]),
+      { role: "system", content: systemPrompt({ today: utcDay(), workspace: options.workspace, mode, signedIn, memories }) },
+      // Token saver: older long answers and attachments go in shortened; the last six messages in full.
+      ...(shortenOldTurns(trimHistory(options.turns)) as ChatMessage[]),
     ],
   });
 
-  const { ids, start } = await options.persist({ model: call.model, mode: call.mode });
+  const persisted = await options.persist({ model: call.model, mode: call.mode });
+  const ids = persisted.ids;
+  const start: ChatStreamEvent = persisted.start.type === "start" ? { ...persisted.start, memories: memories.length } : persisted.start;
   let stopped = false;
 
   const finish = call.settled.then(async (result) => {

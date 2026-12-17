@@ -1,6 +1,6 @@
 /** Watchers (phase 08): scheduled checks of pages, news and competitors. Shared by the API and the web app. */
 
-export type WatcherKind = "page" | "news" | "competitors" | "site-health" | "dependencies";
+export type WatcherKind = "page" | "news" | "competitors" | "site-health" | "dependencies" | "briefing";
 export type WatcherSchedule = "daily" | "weekly";
 export type WatcherStatus = "active" | "paused" | "failing";
 
@@ -10,7 +10,14 @@ export const WATCHER_KIND_LABELS: Record<WatcherKind, string> = {
   competitors: "Competitors' pages",
   "site-health": "A site's health (SEO and security)",
   dependencies: "Dependencies (new vulnerabilities)",
+  briefing: "Trend Briefing (several news topics)",
 };
+
+/** A Trend Briefing follows this many news topics, each 3 to 80 characters. */
+export const BRIEFING_TOPICS = { min: 2, max: 5, chars: 80 } as const;
+
+/** One line of a Trend Briefing, checked by code against the article it cites. */
+export type BriefingItem = { topic: string; text: string; sources: number[]; verified: boolean; evidence: string | null };
 
 /** Kinds checked without any AI model: they keep running when the AI budget is spent. */
 export const WATCHER_KINDS_WITHOUT_AI: WatcherKind[] = ["site-health", "dependencies"];
@@ -24,7 +31,8 @@ export type WatcherConfig =
   | { urls: string[]; selector: string | null }
   | { topic: string }
   | { site: string }
-  | { packages: WatchedPackage[]; source: string };
+  | { packages: WatchedPackage[]; source: string }
+  | { topics: string[] };
 
 export type WatcherSummary = {
   id: string;
@@ -51,7 +59,14 @@ export type WatcherEvent = {
   kind: "change" | "paused" | "failed";
   title: string;
   summary: string | null;
-  details: { changes: WatcherTargetChange[]; articles: { url: string; title: string }[]; sources: string[]; reason?: string };
+  details: {
+    changes: WatcherTargetChange[];
+    articles: { url: string; title: string }[];
+    sources: string[];
+    reason?: string;
+    /** Trend Briefing: the lines, each citing articles by number (1 = the first of `articles`). */
+    briefing?: BriefingItem[];
+  };
   createdAt: string;
   readAt: string | null;
 };
@@ -71,5 +86,7 @@ export type CreateWatcherRequest = {
   /** dependencies: the packages to follow, and where they came from (a file name or a repository). */
   packages?: WatchedPackage[];
   source?: string;
+  /** briefing: the news topics. */
+  topics?: string[];
   schedule: WatcherSchedule;
 };

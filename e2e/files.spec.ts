@@ -214,6 +214,29 @@ test("a question about the text sends only the parts shown, after the person app
   await context.close();
 });
 
+test("an answer about a PDF cites the page it used, and the citation opens that page's text", async ({ browser }) => {
+  needsModel();
+  const { context, page } = await signedIn(browser, "files-cite");
+  await openFile(page, "example-notes.pdf", "pdf");
+  await page.getByRole("tab", { name: "Ask about the text" }).click();
+  await page.getByLabel("Your question about the text").fill("How tall was the tallest sunflower?");
+  await page.getByRole("button", { name: "Find the relevant parts" }).click();
+  await expect(page.getByTestId("passage").first()).toContainText("Page 2");
+  await page.getByRole("button", { name: "Send these to Nythra" }).click();
+  await page.getByRole("button", { name: "Send" }).click();
+  const answer = page.getByTestId("answer").last();
+  await expect(answer).toHaveAttribute("data-status", "complete", { timeout: 60_000 });
+  // The model cites the page it took the figure from; the app turns that into a button.
+  const cite = answer.getByTestId("cite").filter({ hasText: "Page 2" }).first();
+  await expect(cite).toBeVisible();
+  await expect(answer.getByTestId("cite-missing")).toHaveCount(0);
+  await cite.click();
+  await expect(answer.getByTestId("cite-source")).toContainText("The tallest sunflower measured 3.2 metres.");
+  await answer.getByTestId("cite-source").getByRole("button", { name: "Close" }).click();
+  await expect(answer.getByTestId("cite-source")).toHaveCount(0);
+  await context.close();
+});
+
 test("files that are too large, renamed or scanned are refused honestly", async ({ browser }) => {
   const { context, page } = await signedIn(browser, "files-refuse");
   const error = page.getByTestId("file-error");

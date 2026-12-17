@@ -256,3 +256,44 @@ test("a news watcher notes today's articles, then reports only new ones", async 
   expect(new Set(links)).toEqual(forgotten);
   await context.close();
 });
+
+test("a Trend Briefing is planned from the form, writes its first briefing at once, and checks every line", async ({ browser }) => {
+  needsModel();
+  test.skip(!hasProviderKey("TAVILY_API_KEY"), "TAVILY_API_KEY is not set");
+  const { context, page } = await signedIn(browser, "watch-briefing");
+  await page.getByLabel("Trend Briefing (several news topics)").check();
+  await page.getByLabel(/Topics \(2 to 5, one per line\)/).fill("renewable energy\nelectric vehicles");
+  await expect(page.getByLabel("How often")).toHaveValue("weekly");
+  await page.getByRole("button", { name: "Plan the watcher" }).click();
+  await expect(page.getByTestId("plan-card")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("plan-step")).toHaveCount(3);
+  await expect(page.getByTestId("plan-step").first()).toContainText("Search the news for “renewable energy”");
+  const taskId = new URL(page.url()).searchParams.get("id")!;
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect.poll(async () => (await api(page, "GET", `/tasks/${taskId}`)).body.task.status, { timeout: 60_000 }).toBe("done");
+  const watcher = d1<{ id: string; next_run_at: number; config: string }>(`SELECT id, next_run_at, config FROM watchers WHERE task_id = ${sqlString(taskId)}`)[0]!;
+  expect(JSON.parse(watcher.config)).toEqual({ topics: ["renewable energy", "electric vehicles"] });
+  // Due at once: the first briefing comes at the next scheduled round.
+  expect(watcher.next_run_at).toBeLessThanOrEqual(Date.now());
+
+  const first = await runCron(watcher.id);
+  expect(first.last_result).toMatch(/^Briefing with \d+ new stor(y|ies)$/);
+  await page.goto("/app/inbox");
+  const event = page.getByTestId("inbox-event").first();
+  await expect(event).toContainText(/Briefing: \d+ new stor(y|ies) on [12] topics?/);
+  const items = event.getByTestId("briefing-item");
+  expect(await items.count()).toBeGreaterThan(0);
+  // Every line carries a verdict; at least one is matched to its article by code.
+  await expect(event.locator('[data-testid="briefing-item"][data-verified="yes"]').first()).toBeVisible();
+  await expect(event.getByText(/\d+ of \d+ lines? verified against the article text\./)).toBeVisible();
+  const articles = await event.getByTestId("event-articles").locator("a").count();
+  expect(articles).toBeGreaterThan(0);
+  // Citations point at numbered articles of this briefing.
+  const citation = await event.locator('[data-testid="briefing-item"] a').first().getAttribute("href");
+  expect(citation).toMatch(/^#.+-a\d+$/);
+
+  // Same searches again (24-hour cache): nothing new, no second briefing.
+  expect((await runCron(watcher.id)).last_result).toBe("No new stories on these topics");
+  expect(d1<{ n: number }>(`SELECT COUNT(*) AS n FROM watcher_events WHERE watcher_id = ${sqlString(watcher.id)}`)[0]!.n).toBe(1);
+  await context.close();
+});

@@ -38,7 +38,16 @@ export function QuotaMeter() {
   const status = useStatus();
   // On a phone the meter folds to one line until it is opened (the toggle is hidden on wide screens).
   const [open, setOpen] = useState(false);
-  if (!status || status.quotas.length === 0) return null;
+  // Until the first answer, hold the toggle's place on a phone so the page doesn't jump when it arrives.
+  if (!status)
+    return (
+      <div className={`${styles.meter} ${styles.meterPlaceholder}`} aria-hidden="true">
+        <span className={styles.meterToggle}>
+          Left today <span>▾</span>
+        </span>
+      </div>
+    );
+  if (status.quotas.length === 0) return null;
   const reset = new Date(status.resetsAt);
   const time = reset.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
   return (

@@ -110,7 +110,7 @@ test("the docs: every page in the sidebar opens, with previous and next links", 
   await page.goto("/docs");
   const sidebar = page.getByRole("navigation", { name: "Docs" });
   const links = await sidebar.getByRole("link").evaluateAll((items) => items.map((item) => [item.getAttribute("href"), item.textContent]));
-  expect(links).toHaveLength(13);
+  expect(links).toHaveLength(14);
   for (const [href, title] of links) {
     await page.goto(href!);
     await expect(page.getByRole("heading", { level: 1, name: title! })).toBeVisible();

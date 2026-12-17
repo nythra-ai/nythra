@@ -36,6 +36,8 @@ export const BROWSER_DATA_STEPS: BrowserStep[] = [
   { table: "tasks", statement: (db, owner) => db.prepare("DELETE FROM tasks WHERE owner = ?1").bind(owner) },
   { table: "messages", statement: (db, owner) => db.prepare("DELETE FROM messages WHERE owner = ?1").bind(owner) },
   { table: "conversations", statement: (db, owner) => db.prepare("DELETE FROM conversations WHERE owner = ?1").bind(owner) },
+  { table: "recipes", statement: (db, owner) => db.prepare("DELETE FROM recipes WHERE owner = ?1").bind(owner) },
+  { table: "memories", statement: (db, owner) => db.prepare("DELETE FROM memories WHERE owner = ?1").bind(owner) },
   { table: "browser_prefs", statement: (db, owner) => db.prepare("DELETE FROM browser_prefs WHERE owner = ?1").bind(owner) },
   { table: "reports", statement: (db, owner) => db.prepare("DELETE FROM reports WHERE owner = ?1").bind(owner) },
   { table: "browser_link_codes", statement: (db, owner) => db.prepare("DELETE FROM browser_link_codes WHERE owner = ?1").bind(owner) },
@@ -145,7 +147,7 @@ export function deletionStatements(db: D1Database, who: DeletionSubject): D1Prep
  * nothing is lost. Settings and today's counters of the shared id win (they are not moved).
  */
 export function browserMergeStatements(db: D1Database, from: string, to: string): D1PreparedStatement[] {
-  return ["conversations", "messages", "tasks", "watchers", "watcher_events", "library_items", "shares", "reports"].map((table) =>
+  return ["conversations", "messages", "tasks", "watchers", "watcher_events", "library_items", "shares", "reports", "recipes", "memories"].map((table) =>
     db.prepare(`UPDATE ${table} SET owner = ?2 WHERE owner = ?1`).bind(from, to),
   );
 }

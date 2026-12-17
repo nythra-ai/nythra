@@ -6,6 +6,7 @@ import { strToU8, zipSync } from "fflate";
 import type { FixFile, MeResponse, Seal, VisibilityReport } from "@nythra/shared";
 import { SaveToLibrary } from "@/components/SaveToLibrary";
 import { apiGet, apiSend } from "@/lib/api";
+import { clearRecipe, peekRecipe } from "@/lib/recipe-handoff";
 import { download } from "@/lib/report-export";
 import { refreshStatus } from "@/lib/status";
 import { ReportView } from "../shield/ReportView";
@@ -21,7 +22,15 @@ export function Visibility({ embedded = false }: { embedded?: boolean } = {}) {
   const [seal, setSeal] = useState<Seal | null>(null);
 
   useEffect(() => {
-    apiGet<MeResponse>("/me").then((result) => setSignedIn(result.ok ? Boolean(result.data.user) : false));
+    apiGet<MeResponse>("/me").then((result) => {
+      // A recipe (handed over in this tab) fills in the address; the check still waits for the button.
+      const recipe = new URLSearchParams(window.location.search).get("recipe") ? peekRecipe("visibility") : null;
+      if (recipe) {
+        clearRecipe();
+        setUrl(recipe.url.slice(0, 500));
+      }
+      setSignedIn(result.ok ? Boolean(result.data.user) : false);
+    });
   }, []);
 
   async function run(kind: "check" | "full") {

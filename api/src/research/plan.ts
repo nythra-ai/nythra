@@ -16,7 +16,13 @@ export type ResearchInput = {
 
 export const READS_PER_QUESTION = 2;
 export const RESULTS_PER_SEARCH = 5;
-export const PASSAGE_BUDGET = 14_000;
+/**
+ * Characters of passages the report writer reads. Pages are compacted first (token saver), so the
+ * same material fits in less room than the 14,000 used before it existed.
+ */
+export const PASSAGE_BUDGET = 11_000;
+/** The budget before the token saver, only to show in the trail what it saved. */
+export const PASSAGE_BUDGET_UNCOMPACTED = 14_000;
 export const REPORT_TOKENS = { max: 4000, likely: 1600 };
 
 export const REPORT_INSTRUCTION =

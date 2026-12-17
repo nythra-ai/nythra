@@ -93,6 +93,7 @@ export function targetsOf(config: WatcherConfig): string[] {
   if ("topic" in config) return ["news"];
   if ("site" in config) return [config.site];
   if ("packages" in config) return ["dependencies"];
+  if ("topics" in config) return config.topics.map((topic) => `topic:${topic}`);
   return config.urls;
 }
 

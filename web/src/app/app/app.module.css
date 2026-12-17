@@ -385,7 +385,8 @@
   .accountNav {
     margin-top: 0;
     margin-left: auto;
-    min-height: 0;
+    /* The height of "This browser" once it loads, so the bar doesn't grow. */
+    min-height: 35px;
   }
 
   .accountLink {
@@ -423,6 +424,11 @@
 
 .meter + .accountNav {
   margin-top: 0;
+}
+
+/* Holds the folded meter's place on a phone while the limits load; nothing on a wide screen. */
+.meterPlaceholder {
+  display: none;
 }
 
 .meterTitle,
@@ -606,6 +612,10 @@
 
   .meter + .accountNav {
     margin-left: auto;
+  }
+
+  .meterPlaceholder {
+    display: grid;
   }
 }
 

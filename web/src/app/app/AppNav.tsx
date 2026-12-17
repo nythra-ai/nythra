@@ -15,6 +15,7 @@ const LINKS = [
   ["/app/visibility", "Visibility Check", "nav-visibility"],
   ["/app/studio", "Studio", "nav-studio"],
   ["/app/library", "Library", "nav-library"],
+  ["/app/recipes", "Recipes", "nav-recipes"],
   ["/app/watchers", "Watchers", "nav-watchers"],
   ["/app/inbox", "Inbox", "nav-inbox"],
   ["/app/tasks", "Tasks", "nav-tasks"],

@@ -13,6 +13,8 @@ import { nextUtcMidnight, utcDay } from "../lib/time";
 import { readPage } from "../research/fetch-page";
 import { asData } from "../shield/sanitize";
 import { SCHEDULE_MS } from "./config";
+import type { BriefingArticle } from "./briefing";
+import { BRIEFER, BRIEFING_TOKENS, briefingArticle, briefingMaterial, briefingSummary, briefingTitle, checkBriefing, newBriefingArticles, topicOfTarget } from "./briefing";
 import { advisoriesSnapshot, advisoryTitles, findingsSummary, healthSnapshot } from "./health";
 import { detectChange, newArticles, normalizeSnapshot } from "./normalize";
 import { SUMMARY_TOKENS } from "./setup";
@@ -117,6 +119,25 @@ export async function checkTarget(ctx: WatchContext, params: WatchParams, target
       error = problem instanceof GateError ? problem.message : "The news search did not answer.";
       content = "";
     }
+  } else if ("topics" in watcherConfig) {
+    const topic = topicOfTarget(target);
+    try {
+      if (!topic) throw new Error("no topic");
+      const gate: Gate = { db, config, requester: requesterFor(row), waitUntil: ctx.waitUntil };
+      const { response } = await tavilySearch(gate, "watcher.briefing", {
+        query: topic,
+        topic: "news",
+        timeRange: "week",
+        maxResults: 8,
+        includeDomains: permissions.allowedSites.slice(0, 20),
+        excludeDomains: permissions.blockedSites.slice(0, 20),
+      });
+      // Shielded and compacted here (token saver), so the stored reading is what the model will see.
+      content = JSON.stringify(response.results.map(briefingArticle));
+    } catch (problem) {
+      error = problem instanceof GateError ? problem.message : "The news search did not answer.";
+      content = "";
+    }
   } else {
     const page = await readPage(target, {
       db,
@@ -159,8 +180,12 @@ export async function reportCheck(ctx: WatchContext, params: WatchParams): Promi
   const read = snapshots.filter((snapshot) => !snapshot.last_error && snapshot.pending !== null);
   const changes: WatcherTargetChange[] = [];
   let articles: { url: string; title: string }[] = [];
+  const briefingInputs: { topic: string; seen: string[]; found: BriefingArticle[] }[] = [];
   for (const snapshot of read) {
-    if (snapshot.target === "news") {
+    const topic = topicOfTarget(snapshot.target);
+    if (topic) {
+      briefingInputs.push({ topic, seen: JSON.parse(snapshot.content) as string[], found: JSON.parse(snapshot.pending!) as BriefingArticle[] });
+    } else if (snapshot.target === "news") {
       const seen = JSON.parse(snapshot.content) as string[];
       articles = newArticles(seen, JSON.parse(snapshot.pending!) as { url: string; title: string }[]);
     } else if (snapshot.pending_hash !== snapshot.hash) {
@@ -172,7 +197,7 @@ export async function reportCheck(ctx: WatchContext, params: WatchParams): Promi
   // Every target failed: count it; after a few in a row the watcher pauses itself and says so.
   if (!read.length) {
     const failures = row.failures + 1;
-    const reason = errors.map((snapshot) => `${snapshot.target === "news" ? "News" : snapshot.target}: ${snapshot.last_error}`).join(" ");
+    const reason = errors.map((snapshot) => `${snapshot.target === "news" ? "News" : (topicOfTarget(snapshot.target) ?? snapshot.target)}: ${snapshot.last_error}`).join(" ");
     const pause = failures >= config.limits.watchers.failuresBeforePause;
     await db
       .prepare("UPDATE watchers SET running_since = NULL, failures = ?1, status = ?2, last_run_at = ?3, next_run_at = ?4, last_result = ?5, updated_at = ?3 WHERE id = ?6")
@@ -183,11 +208,16 @@ export async function reportCheck(ctx: WatchContext, params: WatchParams): Promi
         kind: "paused",
         title: `Paused after ${failures} failed checks: ${row.name}`,
         summary: null,
-        details: { changes: [], articles: [], sources: targetsOf(watcherConfig).filter((target) => target !== "news"), reason },
+        details: { changes: [], articles: [], sources: targetsOf(watcherConfig).filter((target) => target !== "news" && !topicOfTarget(target)), reason },
         model: null,
         costUsd: 0,
       });
     }
+    return;
+  }
+
+  if ("topics" in watcherConfig) {
+    await reportBriefing(ctx, config, row, read, briefingInputs, errors.length, now, next);
     return;
   }
 
@@ -257,6 +287,71 @@ export async function reportCheck(ctx: WatchContext, params: WatchParams): Promi
   });
   const result = changes.length || hasNews ? "Changed" : "No meaningful change";
   const partial = errors.length ? ` (${errors.length} page${errors.length === 1 ? "" : "s"} could not be read)` : "";
+  await db.batch([
+    ...statements,
+    db
+      .prepare("UPDATE watchers SET running_since = NULL, failures = 0, last_run_at = ?1, next_run_at = ?2, last_result = ?3, updated_at = ?1 WHERE id = ?4")
+      .bind(now, next, `${result}${partial}`, row.id),
+  ]);
+}
+
+/** A Trend Briefing: new articles per topic, written up and checked line by line, then the seen lists grow. */
+async function reportBriefing(
+  ctx: WatchContext,
+  config: Config,
+  row: WatcherRow,
+  read: SnapshotRow[],
+  inputs: { topic: string; seen: string[]; found: BriefingArticle[] }[],
+  failedTopics: number,
+  now: number,
+  next: number,
+) {
+  const db = ctx.env.DB;
+  const fresh = newBriefingArticles(inputs);
+  if (fresh.length) {
+    let items: ReturnType<typeof checkBriefing> | null;
+    let model: string | null = null;
+    let costUsd = 0;
+    try {
+      const gate: Gate = { db, config, requester: requesterFor(row), waitUntil: ctx.waitUntil };
+      const call = await startAi(gate, {
+        feature: "watcher.briefing",
+        role: "default",
+        maxTokens: BRIEFING_TOKENS,
+        quota: null,
+        messages: [
+          { role: "system", content: BRIEFER },
+          { role: "user", content: briefingMaterial(fresh) },
+        ],
+      });
+      for await (const piece of call.text) void piece;
+      const result = await call.settled;
+      items = checkBriefing(result.text, fresh);
+      model = result.model;
+      costUsd = result.costUsd;
+    } catch {
+      // The new articles are still listed if the briefing cannot be written.
+      items = null;
+    }
+    await addEvent(ctx, config, row, {
+      kind: "change",
+      title: briefingTitle(row.name, fresh),
+      summary: items ? briefingSummary(items) : "The briefing could not be written this time; the new articles are listed below.",
+      details: { changes: [], articles: fresh.map((item) => ({ url: item.article.url, title: item.article.title })), sources: [], ...(items ? { briefing: items } : {}) },
+      model,
+      costUsd,
+    });
+  }
+  // Everything found this time counts as seen, so the next briefing is about newer news.
+  const statements = read.map((snapshot) => {
+    const found = (JSON.parse(snapshot.pending!) as BriefingArticle[]).map((article) => article.url);
+    const seen = [...new Set([...(JSON.parse(snapshot.content) as string[]), ...found])].slice(-300);
+    return db
+      .prepare("UPDATE watcher_snapshots SET content = ?1, hash = ?2, fetched_at = ?3, pending = NULL, pending_hash = NULL WHERE watcher_id = ?4 AND target = ?5")
+      .bind(JSON.stringify(seen), snapshot.pending_hash, now, row.id, snapshot.target);
+  });
+  const result = fresh.length ? `Briefing with ${fresh.length} new stor${fresh.length === 1 ? "y" : "ies"}` : "No new stories on these topics";
+  const partial = failedTopics ? ` (${failedTopics} topic${failedTopics === 1 ? "" : "s"} could not be searched)` : "";
   await db.batch([
     ...statements,
     db

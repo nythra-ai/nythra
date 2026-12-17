@@ -28,17 +28,29 @@ export function EventCard({ event, onRead }: { event: WatcherEvent; onRead?: () 
           </ul>
         </details>
       ))}
-      {event.details.articles.length > 0 && (
-        <ul className={styles.articles} data-testid="event-articles">
-          {event.details.articles.map((article) => (
-            <li key={article.url}>
-              <a href={article.url} target="_blank" rel="noopener noreferrer nofollow">
-                {article.title || article.url}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      {event.details.briefing && <Briefing event={event} />}
+      {event.details.articles.length > 0 &&
+        (event.details.briefing ? (
+          <ol className={styles.articles} data-testid="event-articles">
+            {event.details.articles.map((article, index) => (
+              <li key={article.url} id={`${event.id}-a${index + 1}`}>
+                <a href={article.url} target="_blank" rel="noopener noreferrer nofollow">
+                  {article.title || article.url}
+                </a>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <ul className={styles.articles} data-testid="event-articles">
+            {event.details.articles.map((article) => (
+              <li key={article.url}>
+                <a href={article.url} target="_blank" rel="noopener noreferrer nofollow">
+                  {article.title || article.url}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ))}
       {event.details.sources.length > 0 && !event.details.articles.length && (
         <p className={styles.note}>
           Source:{" "}
@@ -58,5 +70,43 @@ export function EventCard({ event, onRead }: { event: WatcherEvent; onRead?: () 
         </button>
       )}
     </article>
+  );
+}
+
+/** A Trend Briefing: lines grouped by topic, each with its article numbers and whether code could match it. */
+function Briefing({ event }: { event: WatcherEvent }) {
+  const items = event.details.briefing ?? [];
+  const topics = [...new Set(items.map((item) => item.topic))];
+  return (
+    <div className={styles.briefing} data-testid="briefing">
+      {topics.map((topic) => (
+        <section key={topic}>
+          <h4 className={styles.briefingTopic}>{topic}</h4>
+          <ul className={styles.briefingItems}>
+            {items
+              .filter((item) => item.topic === topic)
+              .map((item, index) => (
+                <li key={index} data-testid="briefing-item" data-verified={item.verified ? "yes" : "no"}>
+                  <span>
+                    {item.text}{" "}
+                    {item.sources.map((number) => (
+                      <a key={number} href={`#${event.id}-a${number}`} className={styles.citation}>
+                        [{number}]
+                      </a>
+                    ))}
+                  </span>
+                  <span className={item.verified ? styles.verified : styles.unconfirmed}>{item.verified ? "Verified" : "Couldn\u2019t confirm"}</span>
+                  {item.evidence && (
+                    <details className={styles.evidence}>
+                      <summary>The article&apos;s words</summary>
+                      <blockquote>“{item.evidence}”</blockquote>
+                    </details>
+                  )}
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

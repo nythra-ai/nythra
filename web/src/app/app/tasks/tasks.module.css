@@ -459,6 +459,9 @@
   font-size: 12px;
   font-weight: 400;
   color: var(--muted);
+  /* Column names are single words: never break them ("Tim/e"). */
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .table tfoot td {
