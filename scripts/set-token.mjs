@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Sets the official $NYTHRA contract address, after checking it on Robinhood Chain.
+// Sets the official $NYTHRA contract address, after checking it on Elysium.
 // Usage: node scripts/set-token.mjs <address> [--dry-run] [--symbol NYTHRA]
 // Refuses (and writes nothing) unless: the address is well formed, its EIP-55 checksum is right
-// (when it has mixed case), the RPC is Robinhood Chain (4663), there is a contract at the address,
+// (when it has mixed case), the RPC is Elysium (99901), there is a contract at the address,
 // and the contract's symbol() is the expected one.
 import { readFileSync, writeFileSync } from "node:fs";
 
-const RPC = "https://rpc.mainnet.chain.robinhood.com";
-const CHAIN_ID = 4663;
+const RPC = "https://rpc.elysium.kinetiq.xyz";
+const CHAIN_ID = 99901;
 const FILE = new URL("../shared/src/token.ts", import.meta.url);
 
 const args = process.argv.slice(2);
@@ -68,14 +68,14 @@ const call = (data) => rpc("eth_call", [{ to: proper, data }, "latest"]);
 const text = (hex) => { const h = hex.slice(2); const len = parseInt(h.slice(64, 128), 16); return Buffer.from(h.slice(128, 128 + len * 2), "hex").toString("utf8"); };
 
 const chainId = parseInt(await rpc("eth_chainId", []), 16);
-if (chainId !== CHAIN_ID) fail(`RPC answered chain ${chainId}, not Robinhood Chain (${CHAIN_ID})`);
+if (chainId !== CHAIN_ID) fail(`RPC answered chain ${chainId}, not Elysium (${CHAIN_ID})`);
 const code = await rpc("eth_getCode", [proper, "latest"]);
-if (!code || code === "0x") fail("there is no contract at this address on Robinhood Chain (wrong chain, typo, or not deployed yet)");
+if (!code || code === "0x") fail("there is no contract at this address on Elysium (wrong chain, typo, or not deployed yet)");
 const [name, symbol, decimals, supply] = await Promise.all([call("0x06fdde03").then(text), call("0x95d89b41").then(text), call("0x313ce567").then((h) => parseInt(h, 16)), call("0x18160ddd").then((h) => BigInt(h))]);
 if (symbol !== wantSymbol) fail(`the contract's symbol is "${symbol}" (name "${name}"), not "${wantSymbol}"`);
-const pons = await fetch(`https://ponsfamily.com/launchpad/${proper}`, { signal: AbortSignal.timeout(15000) }).then((r) => r.status).catch((e) => e.message);
+const montra = await fetch(`https://montramarkets.xyz/token/${proper}`, { signal: AbortSignal.timeout(15000) }).then((r) => r.status).catch((e) => e.message);
 
-console.log(JSON.stringify({ address: proper, chainId, name, symbol, decimals, supply: (supply / 10n ** BigInt(decimals)).toString(), ponsPage: pons }, null, 1));
+console.log(JSON.stringify({ address: proper, chainId, name, symbol, decimals, supply: (supply / 10n ** BigInt(decimals)).toString(), montraPage: montra }, null, 1));
 
 // --- 3. Write it. ---
 if (dryRun) { console.log("dry run: nothing written"); process.exit(0); }

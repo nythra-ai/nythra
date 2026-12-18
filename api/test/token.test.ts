@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { explorerUrl, isEvmAddress, NYTHRA_TOKEN, ponsUrl, tokenContract } from "@nythra/shared";
+import { explorerUrl, isEvmAddress, launchpadUrl, NYTHRA_TOKEN, tokenContract } from "@nythra/shared";
 import { systemPrompt } from "../src/prompts/system";
 
 describe("$NYTHRA config", () => {
@@ -11,10 +11,11 @@ describe("$NYTHRA config", () => {
     expect(isEvmAddress("")).toBe(false);
   });
 
-  it("links to Pons and the Robinhood Chain explorer by address", () => {
+  it("is on Elysium and links to Montra and the Elysium explorer by address", () => {
+    expect(NYTHRA_TOKEN).toMatchObject({ chain: "Elysium", chainId: 99901, launchpad: "Montra" });
     const a = "0x39dBED3a2bd333467115dE45665cC57F813C4571";
-    expect(ponsUrl(a)).toBe(`https://ponsfamily.com/launchpad/${a}`);
-    expect(explorerUrl(a)).toBe(`https://robinhoodchain.blockscout.com/token/${a}`);
+    expect(launchpadUrl(a)).toBe(`https://montramarkets.xyz/token/${a}`);
+    expect(explorerUrl(a)).toBe(`https://elysium.kinetiq.xyz/token/${a}`);
   });
 
   it("chat names the official address once launched, says there is none before, and never advises", () => {

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { explorerUrl, NYTHRA_TOKEN, ponsUrl, tokenContract } from "@nythra/shared";
+import { explorerUrl, launchpadUrl, NYTHRA_TOKEN, tokenContract } from "@nythra/shared";
 import { shareMeta } from "@/lib/meta";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -81,12 +81,12 @@ function Live({ address }: { address: string }) {
         <h2 id="token-where">Where to check it</h2>
         <ul>
           <li>
-            <a href={ponsUrl(address)} rel="noopener noreferrer">On Pons</a>, the launchpad it was created on.
+            <a href={launchpadUrl(address)} rel="noopener noreferrer">On {NYTHRA_TOKEN.launchpad}</a>, the launchpad it was created on.
           </li>
           <li>
             <a href={explorerUrl(address)} rel="noopener noreferrer">On the {NYTHRA_TOKEN.chain} explorer</a> (chain ID {NYTHRA_TOKEN.chainId}).
           </li>
-          <li>Pons is an independent launchpad. Neither Pons nor Nythra is affiliated with Robinhood Markets, Inc.</li>
+          <li>{NYTHRA_TOKEN.chain} is a Layer 2 built by Kinetiq. Neither Kinetiq nor {NYTHRA_TOKEN.launchpad} is part of Nythra.</li>
         </ul>
       </section>
 

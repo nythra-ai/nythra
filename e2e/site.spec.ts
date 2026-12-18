@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { explorerUrl, NYTHRA_TOKEN, ponsUrl, tokenContract } from "@nythra/shared";
+import { explorerUrl, launchpadUrl, NYTHRA_TOKEN, tokenContract } from "@nythra/shared";
 
 // The public site around the 3D landing: header, clickable workspace cards, feature pages and docs.
 const WORKSPACES = [
@@ -163,7 +163,7 @@ test("the token page: coming soon before launch, the one official address after"
   await page.getByTestId("copy-address").click();
   await expect(page.getByTestId("copy-address")).toHaveText("Copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(contract);
-  await expect(main.getByRole("link", { name: "On Pons" })).toHaveAttribute("href", ponsUrl(contract));
+  await expect(main.getByRole("link", { name: `On ${NYTHRA_TOKEN.launchpad}` })).toHaveAttribute("href", launchpadUrl(contract));
   await expect(main.getByRole("link", { name: `On the ${NYTHRA_TOKEN.chain} explorer` })).toHaveAttribute("href", explorerUrl(contract));
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", new RegExp(contract));
   expect(sitemap).toContain("/token</loc>");
